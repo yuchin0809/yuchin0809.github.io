@@ -76,13 +76,27 @@ dialog::backdrop{background:#0008}
 .book p{font-size:10px;color:var(--sub);margin-top:2px}
 .lock{width:44px;height:44px;margin:12px auto 8px;border-radius:50%;border:1px dashed var(--line)}
 #test{position:fixed;top:0;left:0;right:0;padding:6px;font-size:12px;text-align:center;z-index:20}
+/* 横長の画面（PCのゲームサイトなど）：左に盤面、右にボタン。高さに合わせて盤面の大きさを決める */
+@media (orientation:landscape) and (max-height:820px){
+  main{max-width:none;width:auto;height:100vh;height:100dvh;padding:14px;display:grid;column-gap:18px;row-gap:8px;
+    grid-template-columns:auto minmax(260px,320px);grid-template-rows:auto auto auto 1fr;
+    grid-template-areas:"board top" "board bar" "board hint" "board btns";align-content:center}
+  header{grid-area:top}
+  #grid{grid-area:board;width:calc((100dvh - 28px) * .74);gap:6px;align-self:center}
+  #bar{grid-area:bar}
+  .hint{grid-area:hint;font-size:12px}
+  .btns{grid-area:btns;align-content:start}
+  #energy{font-size:32px}
+  button{padding:8px 6px;font-size:14px}
+  .cell{border-radius:12px}
+}
 @media (prefers-reduced-motion:reduce){.obj.pop{animation:none}button{transition:none}}
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>ちりから宇宙</h1>
+    <h1 id="title">ちりから宇宙</h1>
     <button id="mute" aria-label="音のオン・オフ">🔊</button>
     <div id="energy">0</div>
     <div id="rate">+0 / 秒</div>
@@ -122,50 +136,64 @@ dialog::backdrop{background:#0008}
 <dialog id="dlg"></dialog>
 
 <script>
-/* ===== 広告 =====
-   Google AdSense「H5ゲーム広告」の審査に通ったら、ここに ca-pub-… を入れる。
-   空のままだとテスト表示（3秒カウント）になる。 */
-const ADSENSE_CLIENT = '';
-window.adsbygoogle = window.adsbygoogle || [];
-const adBreak = o => adsbygoogle.push(o), adConfig = adBreak;
-if (ADSENSE_CLIENT) {
-  const s = document.createElement('script');
-  s.async = true; s.crossOrigin = 'anonymous';
-  s.dataset.adbreakTest = 'on'; // 本番公開のときはこの行を消す
-  s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ADSENSE_CLIENT;
-  document.head.append(s);
-  adConfig({ preloadAdBreaks: 'on', sound: 'off' });
-}
-function showRewarded(onReward) {
-  if (!ADSENSE_CLIENT) { // テスト表示
-    let s = 3;
-    modal('<p>ボーナスを準備中…</p><p class="big" id="adsec">3</p><p style="font-size:12px;color:var(--sub)">今は広告なしでプレゼント中！</p>', []);
-    const iv = setInterval(() => { $('adsec').textContent = --s; if (s <= 0) { clearInterval(iv); dlg.close(); onReward(); } }, 1000);
-    return;
-  }
-  if (!adsbygoogle.loaded) return hint('広告を読みこめませんでした（広告ブロックが入っているかも）');
-  let got = false;
-  adBreak({ type: 'reward', name: 'reward',
-    beforeReward: showAd => showAd(), adViewed: () => { got = true; },
-    adBreakDone: () => got ? onReward() : hint('今は広告がありません。また後で！') });
-}
+/* ===== ことば ===== 日本語の人には日本語、それ以外は英語（CrazyGamesは英語が必須）。?lang=en で英語を確認できる */
+const JA = new URLSearchParams(location.search).get('lang') ? new URLSearchParams(location.search).get('lang') === 'ja' : navigator.language.startsWith('ja');
+const tr = (ja, en) => JA ? ja : en;
 
-/* ===== 天体のデータ ===== 名前, 表示の大きさ(マスに対する割合), ひとこと */
+/* ===== CrazyGames =====
+   CrazyGamesの中（iframe）か、手元の確認用（?cg をつけて開く）のときだけ、CrazyGamesの道具（SDK）を読みこむ。
+   自分のサイトでは読みこまない（読みこむと7秒待たされるため）。 */
+const WANT_CG = window.top !== window || location.search.includes('cg');
+let CG = null, adMuted = false; // CG: 使えるときだけSDKが入る
+async function initCG() {
+  if (!WANT_CG) return;
+  try {
+    await new Promise((ok, ng) => { const s = document.createElement('script'); s.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js'; s.onload = ok; s.onerror = ng; document.head.append(s); });
+    await Promise.race([CrazyGames.SDK.init(), new Promise(r => setTimeout(r, 8000))]);
+    if (['crazygames', 'local'].includes(CrazyGames.SDK.environment)) CG = CrazyGames.SDK;
+  } catch {} // 読みこめなくても、広告なしで遊べる
+}
+// 広告を見たらごほうび。広告が出せない場所（自分のサイトなど）では、広告なしでプレゼント
+function showRewarded(onReward) {
+  if (CG) {
+    gameStop();
+    return CG.ad.requestAd('rewarded', {
+      adStarted: () => { adMuted = true; },
+      adFinished: () => { adMuted = false; gameStart(); onReward(); },
+      adError: e => { adMuted = false; gameStart(); hint(e && e.code === 'adblock' ? tr('広告がブロックされているみたい', 'Ads seem to be blocked.') : tr('今は広告がありません。また後で！', 'No ad available right now. Try again later!')); },
+    });
+  }
+  let s = 3;
+  modal(`<p>${tr('ボーナスを準備中…', 'Preparing your bonus…')}</p><p class="big" id="adsec">3</p><p style="font-size:12px;color:var(--sub)">${tr('今は広告なしでプレゼント中！', 'Free bonus for now, no ad!')}</p>`, []);
+  const iv = setInterval(() => { $('adsec').textContent = --s; if (s <= 0) { clearInterval(iv); dlg.close(); onReward(); } }, 1000);
+}
+// ひと区切りのときの広告（CrazyGamesだけ。3分に1回までは向こうが管理）
+function showMidgame() {
+  if (!CG) return;
+  gameStop();
+  const end = () => { adMuted = false; gameStart(); };
+  CG.ad.requestAd('midgame', { adStarted: () => { adMuted = true; }, adFinished: end, adError: end });
+}
+const gameStart = () => { try { CG?.game.gameplayStart(); } catch {} };
+const gameStop = () => { try { CG?.game.gameplayStop(); } catch {} };
+
+/* ===== 天体のデータ ===== 名前(日), 名前(英), 表示の大きさ(マスに対する割合), ひとこと(日), ひとこと(英) */
 const T = [
-  ['ちり', .66, '宇宙をただよう小さなつぶ。すべてはここから。'],
-  ['石ころ', .52, 'ちりが集まって固まった。'],
-  ['小惑星', .64, '火星と木星のあいだに、たくさん浮かんでいる。'],
-  ['月', .64, '地球の月は、1年に約3.8cmずつ遠ざかっている。'],
-  ['岩の惑星', .68, '火星や地球のような、表面が岩でできた惑星。'],
-  ['海の惑星', .74, '地球の表面は、約7割が海。'],
-  ['ガス惑星', 1, '土星の輪は、ほとんどが氷のつぶでできている。'],
-  ['恒星', .98, '太陽も恒星。自分で光って燃えている。'],
-  ['赤色巨星', 1, '年をとってふくらんだ星。太陽もいつかこうなる。'],
-  ['中性子星', .98, 'スプーン1杯で約10億トン。ものすごく重い。'],
-  ['ブラックホール', 1, '光さえ出てこられないほど、重力が強い。'],
-  ['銀河', 1, '天の川銀河には、星が1000億個以上ある。'],
-  ['宇宙', .96, '宇宙が生まれて、約138億年。ここがゴール！'],
+  ['ちり', 'Dust', .66, '宇宙をただよう小さなつぶ。すべてはここから。', 'Tiny grains drifting through space. Everything starts here.'],
+  ['石ころ', 'Pebble', .52, 'ちりが集まって固まった。', 'Dust that clumped together into rock.'],
+  ['小惑星', 'Asteroid', .64, '火星と木星のあいだに、たくさん浮かんでいる。', 'Lots of them float between Mars and Jupiter.'],
+  ['月', 'Moon', .64, '地球の月は、1年に約3.8cmずつ遠ざかっている。', "Earth's Moon drifts about 3.8 cm farther away every year."],
+  ['岩の惑星', 'Rocky Planet', .68, '火星や地球のような、表面が岩でできた惑星。', 'A planet with a rocky surface, like Mars or Earth.'],
+  ['海の惑星', 'Ocean Planet', .74, '地球の表面は、約7割が海。', "About 70% of Earth's surface is ocean."],
+  ['ガス惑星', 'Gas Giant', 1, '土星の輪は、ほとんどが氷のつぶでできている。', "Saturn's rings are made mostly of ice particles."],
+  ['恒星', 'Star', .98, '太陽も恒星。自分で光って燃えている。', 'The Sun is a star. It shines with its own light.'],
+  ['赤色巨星', 'Red Giant', 1, '年をとってふくらんだ星。太陽もいつかこうなる。', 'An old star that swelled up. The Sun will become one someday.'],
+  ['中性子星', 'Neutron Star', .98, 'スプーン1杯で約10億トン。ものすごく重い。', 'One teaspoon of it weighs about a billion tons.'],
+  ['ブラックホール', 'Black Hole', 1, '光さえ出てこられないほど、重力が強い。', 'Gravity so strong that not even light can escape.'],
+  ['銀河', 'Galaxy', 1, '天の川銀河には、星が1000億個以上ある。', 'The Milky Way has more than 100 billion stars.'],
+  ['宇宙', 'Universe', .96, '宇宙が生まれて、約138億年。ここがゴール！', 'The universe is about 13.8 billion years old. This is the goal!'],
 ];
+const nameOf = t => T[t][JA ? 0 : 1], sizeOf = t => T[t][2], factOf = t => T[t][JA ? 3 : 4];
 const CELLS = 20, FREE_SEC = 60, OFF_CAP = 8 * 3600, AD_SEC = 30 * 60, AD_COOLDOWN = 10 * 60 * 1000, SAVE_KEY = 'chiri-kara-uchu-v1';
 const MAX_UP = 6; // 呼べるのは「ガス惑星」まで
 
@@ -182,19 +210,22 @@ function act(g, a, b) {
   if (g[b] === g[a] && g[a] < T.length - 1) { g[b]++; g[a] = null; return 'merge'; }
   [g[a], g[b]] = [g[b], g[a]]; return 'swap';
 }
-const U = ['', '万', '億', '兆', '京', '垓', '𥝱', '穣', '溝', '澗', '正', '載', '極'];
-function fmt(n) {
+// 大きい数の表し方：日本語は 万・億…（4けたごと）、英語は K・M・B…（3けたごと）
+function fmtBy(n, step, U) {
   n = Math.floor(n);
-  if (n < 1e4) return String(n);
-  const i = Math.min(Math.floor(Math.log10(n) / 4), U.length - 1), v = n / 10 ** (4 * i);
+  if (n < 10 ** step) return String(n);
+  const i = Math.min(Math.floor(Math.log10(n) / step), U.length - 1), v = n / 10 ** (step * i);
   return (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)) + U[i];
 }
-function fmtTime(sec) { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return (h ? h + '時間' : '') + m + '分'; }
+const fmtJa = n => fmtBy(n, 4, ['', '万', '億', '兆', '京', '垓', '𥝱', '穣', '溝', '澗', '正', '載', '極']);
+const fmtEn = n => fmtBy(n, 3, ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qad', 'Qid']);
+const fmt = n => JA ? fmtJa(n) : fmtEn(n);
+function fmtTime(sec) { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return JA ? (h ? h + '時間' : '') + m + '分' : (h ? h + 'h ' : '') + m + 'm'; }
 
 /* ===== 天体の絵 =====
    画像ファイルは使わず、ノイズ（自然なムラ）・クレーター・光の当たり方を計算して描く。
    1種類につき最初の1回だけ描いて、あとは使い回す。 */
-const SPR = 200, HALF = SPR / 2;
+const SPR = +new URLSearchParams(location.search).get('spr') || 200, HALF = SPR / 2; // ?spr=800 で大きく描く（表紙画像づくり用）
 const nrm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
 const LIGHT = nrm([-0.6, -0.5, 0.62]), HV = nrm([LIGHT[0], LIGHT[1], LIGHT[2] + 1]); // 左上から光が当たる
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
@@ -290,7 +321,7 @@ const DRAW = [
     glow(ctx, [[0, 'rgba(200,170,135,.5)'], [.5, 'rgba(160,128,100,.18)'], [.9, 'rgba(150,120,95,0)']]);
     for (let i = 0; i < 140; i++) {
       const a = r() * 6.283, d = Math.min(Math.sqrt(-2 * Math.log(r() + 1e-9)) * .3, .85) * HALF;
-      const x = HALF + Math.cos(a) * d, y = HALF + Math.sin(a) * d, s = 1.6 + r() ** 3 * 9, tone = 130 + r() * 90;
+      const x = HALF + Math.cos(a) * d, y = HALF + Math.sin(a) * d, s = (1.6 + r() ** 3 * 9) * SPR / 200, tone = 130 + r() * 90;
       const g = ctx.createRadialGradient(x - s * .4, y - s * .4, 0, x, y, s);
       g.addColorStop(0, `rgb(${tone + 50},${tone + 35},${tone + 15})`); g.addColorStop(1, `rgb(${tone * .3},${tone * .26},${tone * .22})`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, s, s * (.6 + r() * .4), r() * 3, 0, 7); ctx.fill();
@@ -445,16 +476,16 @@ function sprite(t) {
   if (!sprites[t]) { sprites[t] = DRAW[t]().toDataURL(); sheet.insertRule(`.t${t}{background-image:url(${sprites[t]})}`); }
 }
 
-/* ===== セーブ ===== */
+/* ===== セーブ ===== CrazyGamesでは向こうの保存場所（Data Module）、それ以外はブラウザ */
 const $ = id => document.getElementById(id);
 const fresh = () => ({ e: 0, g: [0, 0, ...Array(CELLS - 2).fill(null)], n: 0, lv: 0, best: 0, free: 0, adAt: 0, bb: 0, mute: false, t: Date.now() });
+const store = () => CG ? CG.data : localStorage;
 let S;
-try { S = { ...fresh(), ...JSON.parse(localStorage.getItem(SAVE_KEY)) }; } catch { S = fresh(); }
-if (!Array.isArray(S.g) || S.g.length !== CELLS) S = fresh(); // 壊れたセーブはやり直し
-const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {} };
-setInterval(save, 5000);
-addEventListener('visibilitychange', () => document.hidden && save());
-addEventListener('pagehide', save);
+function load() {
+  try { S = { ...fresh(), ...JSON.parse(store().getItem(SAVE_KEY)) }; } catch { S = fresh(); }
+  if (!Array.isArray(S.g) || S.g.length !== CELLS) S = fresh(); // 壊れたセーブはやり直し
+}
+const save = () => { try { store().setItem(SAVE_KEY, JSON.stringify(S)); } catch {} };
 // ビッグバンのたびに生産2倍・おまけのちりが2割早く（最短15秒）
 const rate = () => totalProd(S.g) * 2 ** S.bb;
 const freeSec = () => Math.max(15, FREE_SEC * 0.8 ** S.bb);
@@ -467,8 +498,9 @@ function tone(f, t0, dur, type, vol, f2) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + .02);
 }
+const muted = () => S.mute || adMuted || !!(CG && CG.game.settings.muteAudio); // CrazyGamesの「音を消す」設定が優先
 function sfx(kind, tier = 0) {
-  if (S.mute) return;
+  if (muted()) return;
   try { actx = actx || new AudioContext(); if (actx.state === 'suspended') actx.resume(); } catch { return; }
   const b = 262 * 2 ** (tier / 6); // 大きい天体ほど高い音
   if (kind === 'pop') tone(520, 0, .09, 'triangle', .12, 760);
@@ -479,34 +511,38 @@ function sfx(kind, tier = 0) {
 
 /* ===== 画面 ===== */
 const grid = $('grid'), dlg = $('dlg'), ghost = $('ghost');
-const objHTML = (t, pop) => (sprite(t), `<div class="obj t${t}${pop ? ' pop' : ''}" style="--s:${T[t][1] * 100}%"></div>`);
+const objHTML = (t, pop) => (sprite(t), `<div class="obj t${t}${pop ? ' pop' : ''}" style="--s:${sizeOf(t) * 100}%"></div>`);
 let sel = null, drag = null;
 function render(popIdx = -1) {
   grid.innerHTML = S.g.map((t, i) =>
-    `<div class="cell${sel === i ? ' sel' : ''}" data-i="${i}" role="button" aria-label="${t == null ? '空き' : T[t][0]}">` +
+    `<div class="cell${sel === i ? ' sel' : ''}" data-i="${i}" role="button" aria-label="${t == null ? tr('空き', 'Empty') : nameOf(t)}">` +
     (t == null ? '' : objHTML(t, i === popIdx) + `<span class="lv">${t + 1}</span>`) + '</div>').join('');
   $('bookCount').textContent = `${S.best + 1} / ${T.length}`;
-  $('up').innerHTML = S.lv < MAX_UP ? `呼ぶものを進化<small>${T[S.lv + 1][0]}に ・ ${fmt(upCost(S.lv))}</small>` : '進化はここまで<small>最大レベル</small>';
+  $('up').innerHTML = S.lv < MAX_UP
+    ? `${tr('呼ぶものを進化', 'Evolve summons')}<small>${tr(`${nameOf(S.lv + 1)}に`, `to ${nameOf(S.lv + 1)}`)} ・ ${fmt(upCost(S.lv))}</small>`
+    : `${tr('進化はここまで', 'Fully evolved')}<small>${tr('最大レベル', 'Max level')}</small>`;
   $('bang').hidden = !S.g.includes(T.length - 1);
-  $('bbInfo').textContent = S.bb ? `💥 ${S.bb + 1}番目の宇宙（生産 ${2 ** S.bb}倍）` : '';
+  $('bbInfo').textContent = S.bb ? tr(`💥 ${S.bb + 1}番目の宇宙（生産 ${2 ** S.bb}倍）`, `💥 Universe #${S.bb + 1} (production x${2 ** S.bb})`) : '';
   $('mute').textContent = S.mute ? '🔇' : '🔊';
 }
 function drawTop() {
   const p = rate(), c = buyCost(S.n, S.lv), adLeft = S.adAt + AD_COOLDOWN - Date.now();
   $('energy').textContent = fmt(S.e);
-  $('rate').textContent = `+${fmt(p)} / 秒`;
-  $('buy').innerHTML = `${T[S.lv][0]}を呼ぶ<small>${fmt(c)} エネルギー</small>`;
+  $('rate').textContent = `+${fmt(p)} / ${tr('秒', 'sec')}`;
+  $('buy').innerHTML = `${tr(`${nameOf(S.lv)}を呼ぶ`, `Summon ${nameOf(S.lv)}`)}<small>${fmt(c)} ${tr('エネルギー', 'energy')}</small>`;
   $('buy').disabled = S.e < c;
   $('up').disabled = S.lv >= MAX_UP || S.e < upCost(S.lv);
   $('ad').disabled = adLeft > 0;
-  $('ad').textContent = adLeft > 0 ? `📺 次の広告ボーナスまで ${Math.floor(adLeft / 60000)}:${String(Math.floor(adLeft / 1000) % 60).padStart(2, '0')}` : '📺 広告を見て 30分ぶんもらう';
+  const left = `${Math.floor(adLeft / 60000)}:${String(Math.floor(adLeft / 1000) % 60).padStart(2, '0')}`;
+  $('ad').textContent = adLeft > 0 ? tr(`📺 次の広告ボーナスまで ${left}`, `📺 Next ad bonus in ${left}`) : tr('📺 広告を見て 30分ぶんもらう', '📺 Watch an ad: get 30 min of energy');
   $('barFill').style.width = Math.min(S.free / freeSec(), 1) * 100 + '%';
 }
 function modal(html, btns = [['OK']]) {
   dlg.innerHTML = `<div class="m">${html}</div>` + (btns.length ? `<div class="mb">${btns.map((b, i) => `<button data-i="${i}" class="${b[2] || ''}">${b[0]}</button>`).join('')}</div>` : '');
   dlg.onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; dlg.close(); btns[b.dataset.i][1]?.(); };
-  if (!dlg.open) dlg.showModal();
+  if (!dlg.open) { dlg.showModal(); gameStop(); }
 }
+dlg.addEventListener('close', gameStart);
 let hintTimer;
 function hint(txt) { $('hint').textContent = txt; clearTimeout(hintTimer); hintTimer = setTimeout(() => $('hint').textContent = '', 3000); }
 
@@ -527,37 +563,38 @@ function doAct(a, b) {
   sfx('merge', t);
   if (t > S.best) {
     S.best = t; save(); sfx('find', t);
-    modal(`<p>新発見！</p>${objHTML(t)}<p class="big">${T[t][0]}</p><p>${T[t][2]}</p>` +
-      (t === T.length - 1 ? '<p>下の「💥 ビッグバン」でやり直すと、生産がずっと2倍になるよ！</p>' : ''));
+    modal(`<p>${tr('新発見！', 'New discovery!')}</p>${objHTML(t)}<p class="big">${nameOf(t)}</p><p>${factOf(t)}</p>` +
+      (t === T.length - 1 ? `<p>${tr('下の「💥 ビッグバン」でやり直すと、生産がずっと2倍になるよ！', 'Use "💥 Big Bang" below to restart with permanently doubled production!')}</p>` : ''),
+      [['OK', () => t >= 4 && showMidgame()]]); // 4段階目からは、発見のあとに区切りの広告（CrazyGamesだけ）
   }
 }
 $('mute').onclick = () => { S.mute = !S.mute; save(); render(); };
-$('bang').onclick = () => modal(`<p>ビッグバンを起こす？</p>${objHTML(T.length - 1)}<p>盤面・エネルギー・進化レベルは最初に戻るけど、<b>生産がずっと2倍</b>になって、おまけのちりも早く落ちてくるよ。図鑑はそのまま。</p>`,
-  [['やめておく'], ['💥 起こす', () => {
+$('bang').onclick = () => modal(`<p>${tr('ビッグバンを起こす？', 'Trigger the Big Bang?')}</p>${objHTML(T.length - 1)}<p>${tr('盤面・エネルギー・進化レベルは最初に戻るけど、<b>生産がずっと2倍</b>になって、おまけのちりも早く落ちてくるよ。図鑑はそのまま。', 'Your board, energy and evolution reset, but <b>production is permanently doubled</b> and free dust falls faster. Your collection stays.')}</p>`,
+  [[tr('やめておく', 'Not now')], [tr('💥 起こす', '💥 Do it'), () => {
     S.bb++; Object.assign(S, { e: 0, g: fresh().g, n: 0, lv: 0, free: 0 }); sel = null; save(); render(); sfx('bang');
-    modal(`<p class="big">💥 ビッグバン！</p><p>新しい宇宙のはじまり。<br>生産は今 ${2 ** S.bb}倍！</p>`);
+    modal(`<p class="big">${tr('💥 ビッグバン！', '💥 Big Bang!')}</p><p>${tr(`新しい宇宙のはじまり。<br>生産は今 ${2 ** S.bb}倍！`, `A new universe begins.<br>Production is now x${2 ** S.bb}!`)}</p>`, [['OK', showMidgame]]);
   }, 'bang']]);
 $('buy').onclick = () => {
   const c = buyCost(S.n, S.lv);
   if (S.e < c) return;
   const i = spawn(S.lv);
-  if (i < 0) return hint('いっぱい！合体させて場所をあけよう');
+  if (i < 0) return hint(tr('いっぱい！合体させて場所をあけよう', 'Board is full! Merge to make room'));
   S.e -= c; S.n++; render(i); sfx('pop');
 };
 $('up').onclick = () => {
   if (S.lv >= MAX_UP || S.e < upCost(S.lv)) return;
-  S.e -= upCost(S.lv); S.lv++; render(); sfx('find', S.lv); hint(`これからは${T[S.lv][0]}が呼ばれる！`);
+  S.e -= upCost(S.lv); S.lv++; render(); sfx('find', S.lv); hint(tr(`これからは${nameOf(S.lv)}が呼ばれる！`, `Now summoning: ${nameOf(S.lv)}!`));
 };
 $('ad').onclick = () => {
   if (S.adAt + AD_COOLDOWN > Date.now()) return;
   showRewarded(() => {
     const g = Math.max(rate() * AD_SEC, 100);
-    S.e += g; S.adAt = Date.now(); save(); hint(`+${fmt(g)} もらった！`);
+    S.e += g; S.adAt = Date.now(); save(); hint(tr(`+${fmt(g)} もらった！`, `+${fmt(g)} received!`));
   });
 };
 $('book').onclick = () => modal('<div class="book">' + T.map((x, t) => t <= S.best
-  ? `<div>${objHTML(t)}${x[0]}<p>${x[2]}</p></div>`
-  : '<div><div class="lock"></div>？？？</div>').join('') + '</div>', [['とじる']]);
+  ? `<div>${objHTML(t)}${nameOf(t)}<p>${factOf(t)}</p></div>`
+  : '<div><div class="lock"></div>???</div>').join('') + '</div>', [[tr('とじる', 'Close')]]);
 
 /* ドラッグで動かす / タップ2回でも動かせる */
 grid.addEventListener('pointerdown', e => {
@@ -597,8 +634,8 @@ function tick() {
   S.t = now;
   const gain = rate() * dt;
   S.e += gain;
-  if (dt > 60) modal(`<p>留守のあいだ（${fmtTime(dt)}）に</p><p class="big">+${fmt(gain)}</p><p>エネルギーがたまったよ</p>`,
-    [['うけとる'], ['📺 2倍にする', () => showRewarded(() => { S.e += gain; save(); hint(`さらに +${fmt(gain)}！`); }), 'ad']]);
+  if (dt > 60) modal(`<p>${tr(`留守のあいだ（${fmtTime(dt)}）に`, `While you were away (${fmtTime(dt)})`)}</p><p class="big">+${fmt(gain)}</p><p>${tr('エネルギーがたまったよ', 'energy was collected')}</p>`,
+    [[tr('うけとる', 'Collect')], [tr('📺 2倍にする', '📺 Double it'), () => showRewarded(() => { S.e += gain; save(); hint(tr(`さらに +${fmt(gain)}！`, `+${fmt(gain)} more!`)); }), 'ad']]);
   // おまけのちり：留守のあいだの分も、空いているマスの数まで落ちてくる
   const fs = freeSec();
   S.free = Math.min(S.free + dt, fs * CELLS);
@@ -618,15 +655,32 @@ if (location.search.includes('test')) {
   const top = T.length - 1, g4 = [top, top]; ok.push(act(g4, 0, 1) === 'swap'); // 最後の宇宙は合体しない
   ok.push(Math.abs(totalProd([0, 1, null, 2]) - (1 + 2.2 + 2.2 ** 2)) < 1e-9);
   ok.push(prodOf(1) > prodOf(0) * 2); // 合体すると必ず得
-  ok.push(fmt(9999) === '9999' && fmt(12345) === '1.23万' && fmt(1e8) === '1.00億');
+  ok.push(fmtJa(9999) === '9999' && fmtJa(12345) === '1.23万' && fmtJa(1e8) === '1.00億');
+  ok.push(fmtEn(999) === '999' && fmtEn(12345) === '12.3K' && fmtEn(1e9) === '1.00B');
   ok.push(buyCost(0, 0) === 10 && buyCost(1, 0) === 11 && upCost(0) === 5000);
-  ok.push(DRAW.length === T.length);
+  ok.push(DRAW.length === T.length && T.every(x => x.length === 5));
   const pass = ok.every(Boolean);
   document.body.insertAdjacentHTML('beforeend', `<div id="test" style="background:${pass ? '#1e7a3a' : '#a12a2a'}">自己チェック ${ok.filter(Boolean).length}/${ok.length} ${pass ? 'OK' : 'NG: ' + ok.map((v, i) => v ? '' : i).join(' ')}</div>`);
 }
 
-render();
-tick();
+/* ===== はじまり ===== */
+if (!JA) {
+  document.documentElement.lang = 'en';
+  document.title = 'Dust to Universe: Idle Merge Game';
+  $('title').textContent = 'DUST TO UNIVERSE';
+  $('hint').textContent = 'Drag matching objects together to merge!';
+  $('bang').innerHTML = '💥 Big Bang<small>Restart with permanently doubled production</small>';
+  $('book').firstChild.textContent = 'Collection';
+  $('mute').setAttribute('aria-label', 'Sound on/off');
+}
+if (WANT_CG) document.querySelector('.about').hidden = true; // ゲームサイトの中では、下の説明文とリンクは出さない
+initCG().then(() => {
+  try { CG?.game.loadingStop(); } catch {}
+  load(); render(); gameStart(); tick();
+  setInterval(save, 5000);
+  addEventListener('visibilitychange', () => document.hidden && save());
+  addEventListener('pagehide', save);
+});
 </script>
 </body>
 </html>
