@@ -139,7 +139,7 @@ if (ADSENSE_CLIENT) {
 function showRewarded(onReward) {
   if (!ADSENSE_CLIENT) { // テスト表示
     let s = 3;
-    modal('<p>広告（テスト表示）</p><p class="big" id="adsec">3</p><p style="font-size:12px;color:var(--sub)">ADSENSE_CLIENT を入れると本物の広告になります</p>', []);
+    modal('<p>ボーナスを準備中…</p><p class="big" id="adsec">3</p><p style="font-size:12px;color:var(--sub)">今は広告なしでプレゼント中！</p>', []);
     const iv = setInterval(() => { $('adsec').textContent = --s; if (s <= 0) { clearInterval(iv); dlg.close(); onReward(); } }, 1000);
     return;
   }
