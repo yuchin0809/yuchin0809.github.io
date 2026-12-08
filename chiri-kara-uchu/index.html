@@ -20,7 +20,7 @@
 <style>
 :root{--bg:#0b0f1e;--panel:#151b31;--line:#262f52;--text:#eef1ff;--sub:#9aa3c7;--accent:#ffcf5a}
 *{box-sizing:border-box;margin:0}
-html,body{min-height:100%}
+html,body{min-height:100%;touch-action:manipulation} /* 2回タップで拡大されないように（盤面は2回タップで動かすので） */
 body{
   background:
     radial-gradient(1px 1px at 12% 18%,#fff9,transparent),radial-gradient(1px 1px at 78% 8%,#fff7,transparent),
@@ -87,6 +87,9 @@ dialog::backdrop{background:#0008}
 body.app main{padding:10px 12px 12px;gap:8px}
 body.app #energy{font-size:34px}
 body.app button{padding:9px 8px}
+/* ビッグバンのボタンが出たら、広告ボタンと横に並べて1段ぶん節約（小さいiPhoneで下がはみ出したため） */
+body.app .btns:has(#bang:not([hidden])) :is(#ad,#bang){grid-column:auto;font-size:13px}
+@media (max-height:640px){body.app #energy{font-size:28px}body.app main{gap:6px;padding-top:6px}body.app #rate{font-size:13px}} /* iPhone SEなど背の低い画面 */
 #test{position:fixed;top:0;left:0;right:0;padding:6px;font-size:12px;text-align:center;z-index:20}
 /* 横長の画面（PCのゲームサイトなど）：左に盤面、右にボタン。高さに合わせて盤面の大きさを決める */
 @media (orientation:landscape) and (max-height:820px){
