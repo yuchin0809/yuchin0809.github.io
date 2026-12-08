@@ -32,7 +32,15 @@ body{
 main{width:100%;max-width:440px;padding:18px 14px 18px;display:flex;flex-direction:column;gap:12px;user-select:none;-webkit-user-select:none}
 header{text-align:center;position:relative}
 header h1{font-size:13px;letter-spacing:.2em;color:var(--sub);font-weight:600}
-#mute{position:absolute;right:0;top:-4px;padding:6px 10px;font-size:16px;border-radius:10px}
+#mute,#help{position:absolute;right:0;top:-4px;padding:6px 10px;font-size:16px;border-radius:10px}
+#help{right:auto;left:0;min-width:40px}
+.how{text-align:left;margin:4px 0 2px}
+.how h3{text-align:center;font-size:18px;margin-bottom:10px}
+.how .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.how .pic{flex:none;width:108px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:14px;color:var(--sub)}
+.m .how .obj{width:28px;height:28px;margin:0}
+.how .pic b{font-size:22px}
+.how p{margin:0;font-size:14px;line-height:1.5}
 #bbInfo{font-size:12px;color:var(--accent);min-height:0}
 button.bang{background:linear-gradient(180deg,#7a2a6a,#4a1846);border-color:#d05ab8}
 .about{width:100%;max-width:440px;padding:8px 18px calc(28px + env(safe-area-inset-bottom));color:var(--sub);font-size:14px;line-height:1.8}
@@ -42,8 +50,8 @@ button.bang{background:linear-gradient(180deg,#7a2a6a,#4a1846);border-color:#d05
 .about footer{margin-top:26px;font-size:12px;text-align:center}
 #energy{font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
 #rate{color:var(--sub);font-size:14px}
-#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;touch-action:none}
-.cell{aspect-ratio:1;border-radius:16px;background:#0e1328cc;border:1px solid var(--line);display:grid;place-items:center;position:relative}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;touch-action:none}
+.cell{min-width:0;aspect-ratio:1;border-radius:16px;background:#0e1328cc;border:1px solid var(--line);display:grid;place-items:center;position:relative}
 .cell.sel{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
 .cell.lift .obj{opacity:.25}
 .obj{width:var(--s);height:var(--s);background:center/contain no-repeat;pointer-events:none}
@@ -101,6 +109,7 @@ body.app button{padding:9px 8px}
 <main>
   <header>
     <h1 id="title">ちりから宇宙</h1>
+    <button id="help" aria-label="遊び方">？</button>
     <button id="mute" aria-label="音のオン・オフ">🔊</button>
     <div id="energy">0</div>
     <div id="rate">+0 / 秒</div>
@@ -542,12 +551,14 @@ function render(popIdx = -1) {
   fitGrid();
 }
 // アプリでは画面がスクロールしないので、ボタンまで全部が画面に入る大きさに盤面を縮める（小さすぎるときは縮めすぎない）
+// iPhoneの中（Safariと同じしくみ）では「1fr」だとマスが広がって右にはみ出したので、マスの大きさをpxで直接決める
 function fitGrid() {
   if (!APP) return;
-  grid.style.width = grid.style.alignSelf = ''; // いったん元の幅にもどしてから測る
-  const rest = document.querySelector('main').scrollHeight - grid.offsetHeight;
-  const cell = Math.max(48, Math.min((grid.clientWidth - 24) / 4, (innerHeight - rest - 32) / 5));
-  grid.style.width = cell * 4 + 24 + 'px'; grid.style.alignSelf = 'center';
+  grid.style.gridTemplateColumns = 'repeat(4, 0px)'; // いったん盤面をつぶして、ほかの部分の高さだけを測る
+  const main = document.querySelector('main'), rest = main.scrollHeight - grid.offsetHeight;
+  const cs = getComputedStyle(main), wide = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const cell = Math.floor(Math.max(44, Math.min((wide - 24) / 4, (innerHeight - rest - 32 - 8) / 5))); // 32 = マスのすきま4つ、8 = 下のゆとり
+  grid.style.gridTemplateColumns = `repeat(4, ${cell}px)`; grid.style.justifyContent = 'center';
 }
 function drawTop() {
   const p = rate(), c = buyCost(S.n, S.lv), adLeft = S.adAt + AD_COOLDOWN - Date.now();
@@ -616,6 +627,16 @@ $('ad').onclick = () => {
     S.e += g; S.adAt = Date.now(); save(); hint(tr(`+${fmt(g)} もらった！`, `+${fmt(g)} received!`));
   });
 };
+// 遊び方（初めて開いたとき＋「？」ボタン）
+function howTo() {
+  const row = (pic, txt) => `<div class="row"><div class="pic">${pic}</div><p>${txt}</p></div>`;
+  modal(`<div class="how"><h3>${tr('遊び方', 'How to play')}</h3>` +
+    row(`${objHTML(0)}+${objHTML(0)}→${objHTML(1)}`, tr('<b>同じ天体</b>をドラッグして重ねると、ひとつ上の天体に<b>合体</b>！', 'Drag two <b>matching objects</b> together to <b>merge</b> them into a bigger one!')) +
+    row('<b>⚡</b>', tr('天体は毎秒<b>エネルギー</b>を出すよ。エネルギーで「呼ぶ」ボタンを押すと、新しい天体が来る', 'Objects make <b>energy</b> every second. Spend it on "Summon" to get new objects.')) +
+    row(`${objHTML(4)}${objHTML(7)}${objHTML(12)}`, tr('閉じていてもエネルギーはたまる。13段階を育てて<b>宇宙</b>をつくろう！', 'Energy builds up even while you are away. Grow all 13 stages and create a <b>universe</b>!')) +
+    '</div>', [[tr('あそぶ！', "Let's play!"), null, 'main']]);
+}
+$('help').onclick = howTo;
 $('book').onclick = () => modal('<div class="book">' + T.map((x, t) => t <= S.best
   ? `<div>${objHTML(t)}${nameOf(t)}<p>${factOf(t)}</p></div>`
   : '<div><div class="lock"></div>???</div>').join('') + '</div>', [[tr('とじる', 'Close')]]);
@@ -696,12 +717,16 @@ if (!JA) {
   $('bang').innerHTML = '💥 Big Bang<small>Restart with permanently doubled production</small>';
   $('book').firstChild.textContent = 'Collection';
   $('mute').setAttribute('aria-label', 'Sound on/off');
+  $('help').setAttribute('aria-label', 'How to play');
 }
 if (WANT_CG || APP) document.querySelector('.about').hidden = true; // ゲームサイトやアプリの中では、下の説明文とリンクは出さない
 if (APP) { document.body.classList.add('app'); addEventListener('resize', fitGrid); }
 initCG().then(() => {
   try { CG?.game.loadingStop(); } catch {}
+  const isNew = (() => { try { return !store().getItem(SAVE_KEY); } catch { return false; } })();
   load(); render(); gameStart(); tick();
+  fitGrid(); // ボタンの文字が入ってから、もう一度測る（最初の render のときはボタンがからっぽ）
+  if (isNew) howTo(); // 初めての人には遊び方を出す（2回目からはセーブがあるので出ない）
   setInterval(save, 5000);
   addEventListener('visibilitychange', () => document.hidden && save());
   addEventListener('pagehide', save);
