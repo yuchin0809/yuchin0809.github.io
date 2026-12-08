@@ -70,11 +70,15 @@ dialog::backdrop{background:#0008}
 .m .obj{margin:6px auto;width:150px;height:150px}
 .mb{display:flex;gap:8px;margin-top:16px}
 .mb button{flex:1}
-.book{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:60vh;overflow:auto;text-align:center}
+.book{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:60vh;overflow:auto;text-align:center;outline:none}
 .book .obj{width:64px;height:64px;margin:2px auto}
 .book div{font-size:11px;line-height:1.4}
 .book p{font-size:10px;color:var(--sub);margin-top:2px}
 .lock{width:44px;height:44px;margin:12px auto 8px;border-radius:50%;border:1px dashed var(--line)}
+/* iPhoneアプリ：画面の高さに全部入るように、すきまを少しつめる（盤面の大きさは fitGrid で決める） */
+body.app main{padding:10px 12px 12px;gap:8px}
+body.app #energy{font-size:34px}
+body.app button{padding:9px 8px}
 #test{position:fixed;top:0;left:0;right:0;padding:6px;font-size:12px;text-align:center;z-index:20}
 /* 横長の画面（PCのゲームサイトなど）：左に盤面、右にボタン。高さに合わせて盤面の大きさを決める */
 @media (orientation:landscape) and (max-height:820px){
@@ -153,8 +157,18 @@ async function initCG() {
     if (['crazygames', 'local'].includes(CrazyGames.SDK.environment)) CG = CrazyGames.SDK;
   } catch {} // 読みこめなくても、広告なしで遊べる
 }
+/* ===== iPhoneアプリ版 =====
+   アプリ（WebViewの中）では、広告はアプリ側のAdMobが出す。{type,id} を送ると、終わったら __adDone(id, 見たか) が返ってくる */
+const APP = !!window.ReactNativeWebView;
+let adSeq = 0; const adWait = {};
+window.__adDone = (id, ok) => { adWait[id]?.(ok); delete adWait[id]; };
+const nativeAd = type => new Promise(r => { const id = ++adSeq; adWait[id] = r; window.ReactNativeWebView.postMessage(JSON.stringify({ type, id })); });
 // 広告を見たらごほうび。広告が出せない場所（自分のサイトなど）では、広告なしでプレゼント
 function showRewarded(onReward) {
+  if (APP) {
+    adMuted = true;
+    return nativeAd('rewarded').then(ok => { adMuted = false; ok ? onReward() : hint(tr('今は広告がありません。また後で！', 'No ad available right now. Try again later!')); });
+  }
   if (CG) {
     gameStop();
     return CG.ad.requestAd('rewarded', {
@@ -169,6 +183,7 @@ function showRewarded(onReward) {
 }
 // ひと区切りのときの広告（CrazyGamesだけ。3分に1回までは向こうが管理）
 function showMidgame() {
+  if (APP) { adMuted = true; return nativeAd('interstitial').then(() => { adMuted = false; }); } // 間隔はアプリ側で管理
   if (!CG) return;
   gameStop();
   const end = () => { adMuted = false; gameStart(); };
@@ -524,6 +539,15 @@ function render(popIdx = -1) {
   $('bang').hidden = !S.g.includes(T.length - 1);
   $('bbInfo').textContent = S.bb ? tr(`💥 ${S.bb + 1}番目の宇宙（生産 ${2 ** S.bb}倍）`, `💥 Universe #${S.bb + 1} (production x${2 ** S.bb})`) : '';
   $('mute').textContent = S.mute ? '🔇' : '🔊';
+  fitGrid();
+}
+// アプリでは画面がスクロールしないので、ボタンまで全部が画面に入る大きさに盤面を縮める（小さすぎるときは縮めすぎない）
+function fitGrid() {
+  if (!APP) return;
+  grid.style.width = grid.style.alignSelf = ''; // いったん元の幅にもどしてから測る
+  const rest = document.querySelector('main').scrollHeight - grid.offsetHeight;
+  const cell = Math.max(48, Math.min((grid.clientWidth - 24) / 4, (innerHeight - rest - 32) / 5));
+  grid.style.width = cell * 4 + 24 + 'px'; grid.style.alignSelf = 'center';
 }
 function drawTop() {
   const p = rate(), c = buyCost(S.n, S.lv), adLeft = S.adAt + AD_COOLDOWN - Date.now();
@@ -673,7 +697,8 @@ if (!JA) {
   $('book').firstChild.textContent = 'Collection';
   $('mute').setAttribute('aria-label', 'Sound on/off');
 }
-if (WANT_CG) document.querySelector('.about').hidden = true; // ゲームサイトの中では、下の説明文とリンクは出さない
+if (WANT_CG || APP) document.querySelector('.about').hidden = true; // ゲームサイトやアプリの中では、下の説明文とリンクは出さない
+if (APP) { document.body.classList.add('app'); addEventListener('resize', fitGrid); }
 initCG().then(() => {
   try { CG?.game.loadingStop(); } catch {}
   load(); render(); gameStart(); tick();
