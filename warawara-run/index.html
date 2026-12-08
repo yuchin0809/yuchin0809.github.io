@@ -133,7 +133,8 @@ document.querySelectorAll('[data-t]').forEach(e => e.textContent = tr(e.dataset.
 document.querySelectorAll('[data-a]').forEach(e => e.setAttribute('aria-label', tr(e.dataset.a)));
 
 /* ===== 広告 =====
-   PLATFORM：'web'（自分のサイト＝AdSense）。build_crazygames.py が CrazyGames 用に 'crazygames' へ書き換える。
+   PLATFORM：'web'（自分のサイト＝AdSense）。build_crazygames.py が CrazyGames 用に 'crazygames' へ、
+   iPhoneアプリの tools/build-game.js が 'app'（広告はアプリ側のAdMobが出す）へ書き換える。
    AdSense の審査に通ったら、すぐ下の「審査に通った」フラグを true に。帯・四角の広告ユニット番号もそこに入れる。
    それまで自分のサイトでは広告ボタン・広告スペースを出さない。自分のパソコン（localhost）ではテスト表示。 */
 const PLATFORM = 'web';
@@ -150,12 +151,19 @@ if (!IS_LOCAL) {
   document.head.append(s);
 }
 /*/WEB_ONLY*/
-const AD_MODE = PLATFORM === 'crazygames' ? 'cg' : IS_LOCAL ? 'test' : /*WEB_ONLY*/ADSENSE_APPROVED ? 'adsense' : /*/WEB_ONLY*/'none';
+const AD_MODE = PLATFORM === 'crazygames' ? 'cg' : PLATFORM === 'app' ? 'app' : IS_LOCAL ? 'test' : /*WEB_ONLY*/ADSENSE_APPROVED ? 'adsense' : /*/WEB_ONLY*/'none';
 const BANNER_H = AD_MODE === 'test' /*WEB_ONLY*/|| (AD_MODE === 'adsense' && !!AD_SLOTS.banner)/*/WEB_ONLY*/ ? 60 : 0;
 let adPlaying = false, cg = null, cgMuted = false;
 const adStart = () => { adPlaying = true; actx?.suspend(); };
 const adEnd = () => { adPlaying = false; if (!isMuted()) actx?.resume(); };
 const cgGame = fn => { try { cg?.game[fn](); } catch {} };
+// アプリ版：広告はアプリ（AdMob）が出す。ここからはお願いを送って、終わったら __adDone で返事をもらう
+const appWaits = {}; let appSeq = 0;
+const appAd = (msg, cb) => {
+  const id = ++appSeq; if (cb) appWaits[id] = cb;
+  try { window.ReactNativeWebView.postMessage(JSON.stringify({ ...msg, id })); } catch { delete appWaits[id]; cb?.(false); }
+};
+window.__adDone = (id, ok) => { const cb = appWaits[id]; delete appWaits[id]; cb?.(!!ok); };
 /*WEB_ONLY*/
 if (AD_MODE === 'adsense') {
   adConfig({ preloadAdBreaks: 'on', sound: save.muted ? 'off' : 'on' });
@@ -176,6 +184,7 @@ function interstitial(type, name, done) {
     try { return cg.ad.requestAd('midgame', { adStarted: adStart, adFinished: () => { adEnd(); done(); }, adError: () => { adEnd(); done(); } }); }
     catch { return done(); }
   }
+  if (AD_MODE === 'app') { adStart(); return appAd({ type: 'interstitial' }, () => { adEnd(); done(); }); }
   /*WEB_ONLY*/
   if (AD_MODE === 'adsense') return adBreak({ type, name, beforeAd: adStart, afterAd: adEnd, adBreakDone: done });
   /*/WEB_ONLY*/
@@ -188,6 +197,7 @@ function showRewarded(onReward, onFail) {
     try { return cg.ad.requestAd('rewarded', { adStarted: adStart, adFinished: () => { adEnd(); onReward(); }, adError: () => { adEnd(); onFail(tr('noAd')); } }); }
     catch { return onFail(tr('noAd')); }
   }
+  if (AD_MODE === 'app') { adStart(); return appAd({ type: 'rewarded' }, ok => { adEnd(); ok ? onReward() : onFail(tr('noAd')); }); }
   /*WEB_ONLY*/
   if (AD_MODE === 'adsense') {
     let got = false;
@@ -204,6 +214,10 @@ function fillAds(root) {
   for (const el of root.querySelectorAll('.ad-slot')) {
     if (AD_MODE === 'cg') {
       try { Promise.resolve(cg?.banner.requestBanner({ id: el.id, width: 320, height: 100 })).catch(() => {}); } catch {}
+      continue;
+    }
+    if (AD_MODE === 'app') { // 四角い広告はアプリがこの場所に重ねて出す（画面の並びが落ち着いてから位置を送る）
+      setTimeout(() => { const r = el.getBoundingClientRect(); if (r.width) appAd({ type: 'box', x: r.left, y: r.top, w: r.width, h: r.height }); }, 80);
       continue;
     }
     if (el.classList.contains('filled')) continue;
@@ -411,6 +425,7 @@ const screens = ['menu', 'win', 'lose', 'pause', 'adsim'];
 function show(id) {
   for (const s of screens) $(s).classList.toggle('hidden', s !== id);
   if (AD_MODE === 'cg') { try { cg?.banner.clearAllBanners(); } catch {} cgGame(id ? 'gameplayStop' : 'gameplayStart'); }
+  if (AD_MODE === 'app') appAd({ type: 'boxClear' });
   if (id) fillAds($(id));
 }
 const upgCost = () => Math.round(40 * 1.35 ** save.upg);
