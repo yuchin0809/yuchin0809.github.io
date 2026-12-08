@@ -2,15 +2,18 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="google-adsense-account" content="ca-pub-6639952047790382">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ワラワラ・ラン</title>
+<!--CG_SDK-->
+<!--WEB_ONLY-->
+<meta name="google-adsense-account" content="ca-pub-6639952047790382">
 <meta name="description" content="ワラワラ・ランは、ブラウザですぐ遊べる無料の3Dランゲーム。左右にドラッグして＋や×のゲートを選び、なかまを増やして敵の群れを倒そう。登録・ダウンロード不要、スマホでもパソコンでも遊べます。">
 <link rel="canonical" href="https://yuchin0809.github.io/warawara-run/">
 <meta property="og:title" content="ワラワラ・ラン｜ブラウザで遊べる無料ランゲーム">
 <meta property="og:description" content="ゲートを選んでなかまを増やし、敵の群れを倒す無料の3Dランゲーム。登録不要ですぐ遊べる。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://yuchin0809.github.io/warawara-run/">
+<!--/WEB_ONLY-->
 <meta name="theme-color" content="#ffd7a3">
 <style>
 :root{--banner:60px}
@@ -48,9 +51,9 @@ button:disabled{opacity:.45}
 <body>
 <div id="hud">
   <div class="top">
-    <button class="icon" id="pauseBtn" aria-label="一時停止">⏸</button>
+    <button class="icon" id="pauseBtn" data-a="pauseLbl" aria-label="一時停止">⏸</button>
     <span class="pill" id="lvl">Lv 1</span><div id="bar"><i></i></div><span class="pill" id="coins">💰 0</span>
-    <button class="icon" id="muteBtn" aria-label="音のオンとオフ">🔊</button>
+    <button class="icon" id="muteBtn" data-a="muteLbl" aria-label="音のオンとオフ">🔊</button>
   </div>
   <div class="tag" id="ptag">1</div>
   <div class="tag enemy" id="etag0"></div><div class="tag enemy" id="etag1"></div><div class="tag enemy" id="etag2"></div>
@@ -58,46 +61,45 @@ button:disabled{opacity:.45}
 </div>
 
 <div class="screen" id="menu">
-  <h1>ワラワラ・ラン</h1>
-  <p>左右に動かしてゲートを選び、なかまを増やして敵を倒そう！</p>
+  <h1 data-t="title">ワラワラ・ラン</h1>
+  <p data-t="desc">左右に動かしてゲートを選び、なかまを増やして敵を倒そう！</p>
   <p class="big" id="menuLv">レベル 1</p>
-  <button id="startBtn">スタート</button>
+  <button id="startBtn" data-t="start">スタート</button>
   <button class="sub" id="upgBtn">なかま +1</button>
-  <button class="ad" id="bonusBtn">▶ 動画を見て +10人でスタート</button>
-  <button class="ad" id="freeCoinBtn">▶ 動画を見て 💰+50</button>
-  <div class="ad-slot" data-slot="box"></div>
-  <a href="about.html" style="color:#fff;font-weight:700;font-size:14px">遊び方・プライバシーポリシー</a>
+  <button class="ad" id="bonusBtn" data-t="bonus">▶ 動画を見て +10人でスタート</button>
+  <button class="ad" id="freeCoinBtn" data-t="freeCoin">▶ 動画を見て 💰+50</button>
+  <div class="ad-slot" data-slot="box" id="ad-menu"></div>
+  <!--WEB_ONLY--><a href="about.html" style="color:#fff;font-weight:700;font-size:14px" data-t="about">遊び方・プライバシーポリシー</a><!--/WEB_ONLY-->
 </div>
 
 <div class="screen hidden" id="win">
-  <h2>クリア！</h2>
+  <h2 data-t="clear">クリア！</h2>
   <p id="multTxt">階段ボーナス ×1</p>
   <p class="big" id="earned">+0 💰</p>
-  <button class="ad" id="tripleBtn">▶ 動画を見て 3倍</button>
-  <button class="sub" id="nextBtn">次へ</button>
-  <div class="ad-slot" data-slot="box"></div>
+  <button class="ad" id="tripleBtn" data-t="triple">▶ 動画を見て 3倍</button>
+  <button class="sub" id="nextBtn" data-t="next">次へ</button>
+  <div class="ad-slot" data-slot="box" id="ad-win"></div>
 </div>
 
 <div class="screen hidden" id="lose">
-  <h2>やられた…</h2>
-  <button class="ad" id="reviveBtn">▶ 動画を見て 復活</button>
-  <button class="sub" id="retryBtn">もう一回</button>
-  <div class="ad-slot" data-slot="box"></div>
+  <h2 data-t="lost">やられた…</h2>
+  <button class="ad" id="reviveBtn" data-t="revive">▶ 動画を見て 復活</button>
+  <button class="sub" id="retryBtn" data-t="retry">もう一回</button>
+  <div class="ad-slot" data-slot="box" id="ad-lose"></div>
 </div>
 
 <div class="screen hidden" id="pause">
-  <h2>一時停止</h2>
-  <button id="resumeBtn">つづける</button>
-  <button class="sub" id="quitBtn">やめてメニューへ</button>
-  <div class="ad-slot" data-slot="box"></div>
+  <h2 data-t="paused">一時停止</h2>
+  <button id="resumeBtn" data-t="resume">つづける</button>
+  <button class="sub" id="quitBtn" data-t="quit">やめてメニューへ</button>
+  <div class="ad-slot" data-slot="box" id="ad-pause"></div>
 </div>
 
 <div class="screen hidden" id="adsim" style="background:#111;bottom:0">
-  <p>広告（テスト表示）</p><p class="big" id="adsimSec">3</p>
-  <p style="opacity:.7;font-size:13px">ADSENSE_CLIENT を入れると本物の広告に変わります</p>
+  <p data-t="adTest">広告（テスト表示）</p><p class="big" id="adsimSec">3</p>
 </div>
 
-<div id="banner"><div class="ad-slot" data-slot="banner"></div></div>
+<div id="banner"><div class="ad-slot" data-slot="banner" id="ad-banner"></div></div>
 
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
@@ -107,61 +109,122 @@ const $ = id => document.getElementById(id);
 const save = Object.assign({ level: 1, coins: 0, upg: 0, muted: false }, JSON.parse(localStorage.getItem('warawara') || '{}'));
 const persist = () => localStorage.setItem('warawara', JSON.stringify(save));
 
+/* ===== ことば（ブラウザが日本語なら日本語、それ以外は英語） ===== */
+const LANG = (new URLSearchParams(location.search).get('lang') || navigator.language || 'en').toLowerCase().startsWith('ja') ? 'ja' : 'en';
+const TEXT = {
+  ja: { title: 'ワラワラ・ラン', desc: '左右に動かしてゲートを選び、なかまを増やして敵を倒そう！', start: 'スタート', bonus: '▶ 動画を見て +10人でスタート',
+    freeCoin: '▶ 動画を見て 💰+50', about: '遊び方・プライバシーポリシー', clear: 'クリア！', triple: '▶ 動画を見て 3倍', next: '次へ', lost: 'やられた…',
+    revive: '▶ 動画を見て 復活', retry: 'もう一回', paused: '一時停止', resume: 'つづける', quit: 'やめてメニューへ', adTest: '広告（テスト表示）',
+    adSpace: '広告スペース（テスト）', noAd: '今は広告がありません', level: 'レベル {v}', upg: 'なかま +1（💰{v}）', bonusMult: '階段ボーナス ×{v}',
+    noBonus: '階段ボーナスなし', pauseLbl: '一時停止', muteLbl: '音のオンとオフ' },
+  en: { title: 'WaraWara Run', desc: 'Swipe left and right to pick gates, grow your crowd and beat the enemy crowds!', start: 'Play', bonus: '▶ Watch ad: start with +10',
+    freeCoin: '▶ Watch ad: 💰+50', about: 'How to play / Privacy policy', clear: 'Cleared!', triple: '▶ Watch ad: 3x coins', next: 'Next', lost: 'Defeated...',
+    revive: '▶ Watch ad: revive', retry: 'Retry', paused: 'Paused', resume: 'Resume', quit: 'Quit to menu', adTest: 'Ad (test)',
+    adSpace: 'Ad space (test)', noAd: 'No ad available right now', level: 'Level {v}', upg: '+1 crowd (💰{v})', bonusMult: 'Stair bonus x{v}',
+    noBonus: 'No stair bonus', pauseLbl: 'Pause', muteLbl: 'Sound on/off' },
+};
+const tr = (k, v) => (TEXT[LANG][k] ?? TEXT.en[k]).replace('{v}', v);
+document.documentElement.lang = LANG; document.title = tr('title');
+document.querySelectorAll('[data-t]').forEach(e => e.textContent = tr(e.dataset.t));
+document.querySelectorAll('[data-a]').forEach(e => e.setAttribute('aria-label', tr(e.dataset.a)));
+
 /* ===== 広告 =====
-   AdSense の審査に通ったら：
-   ・ADSENSE_CLIENT に ca-pub-… を入れる（全画面広告と動画広告が本物になる）
-   ・AdSenseで「広告ユニット」を2つ作って、その番号を AD_SLOTS に入れる（下の帯と、各画面の四角い広告）
-   空のあいだはテスト表示になる。 */
-const ADSENSE_CLIENT = '';
+   PLATFORM：'web'（自分のサイト＝AdSense）。build_crazygames.py が CrazyGames 用に 'crazygames' へ書き換える。
+   AdSense の審査に通ったら、すぐ下の「審査に通った」フラグを true に。帯・四角の広告ユニット番号もそこに入れる。
+   それまで自分のサイトでは広告ボタン・広告スペースを出さない。自分のパソコン（localhost）ではテスト表示。 */
+const PLATFORM = 'web';
+const IS_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+/*WEB_ONLY*/
+const ADSENSE_CLIENT = 'ca-pub-6639952047790382', ADSENSE_APPROVED = false;
 const AD_SLOTS = { banner: '', box: '' };
 window.adsbygoogle = window.adsbygoogle || [];
 const adBreak = o => adsbygoogle.push(o), adConfig = adBreak;
-let adPlaying = false;
-const adHooks = { beforeAd: () => { adPlaying = true; actx?.suspend(); }, afterAd: () => { adPlaying = false; if (!save.muted) actx?.resume(); } };
-if (ADSENSE_CLIENT) {
+if (!IS_LOCAL) {
   const s = document.createElement('script');
   s.async = true; s.crossOrigin = 'anonymous';
-  s.dataset.adbreakTest = 'on'; // 本番公開のときはこの行を消す
   s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ADSENSE_CLIENT;
   document.head.append(s);
+}
+/*/WEB_ONLY*/
+const AD_MODE = PLATFORM === 'crazygames' ? 'cg' : IS_LOCAL ? 'test' : /*WEB_ONLY*/ADSENSE_APPROVED ? 'adsense' : /*/WEB_ONLY*/'none';
+const BANNER_H = AD_MODE === 'test' /*WEB_ONLY*/|| (AD_MODE === 'adsense' && !!AD_SLOTS.banner)/*/WEB_ONLY*/ ? 60 : 0;
+let adPlaying = false, cg = null, cgMuted = false;
+const adStart = () => { adPlaying = true; actx?.suspend(); };
+const adEnd = () => { adPlaying = false; if (!isMuted()) actx?.resume(); };
+const cgGame = fn => { try { cg?.game[fn](); } catch {} };
+/*WEB_ONLY*/
+if (AD_MODE === 'adsense') {
   adConfig({ preloadAdBreaks: 'on', sound: save.muted ? 'off' : 'on' });
   adBreak({ type: 'preroll', adBreakDone: () => {} }); // ゲームを開いた直後の広告
 }
-// 全画面広告（type: next=次のレベル前 / pause=一時停止のとき）。出すかどうか・頻度はGoogleが自動で調整する
+/*/WEB_ONLY*/
+if (AD_MODE === 'cg') window.CrazyGames?.SDK.init().then(() => {
+  cg = window.CrazyGames.SDK;
+  const sync = () => { cgMuted = !!cg.game.settings?.muteAudio; if (cgMuted) actx?.suspend(); };
+  sync(); cg.game.addSettingsChangeListener(sync);
+}).catch(() => {});
+
+// 全画面広告（次のレベルへ進むとき・もう一回・一時停止）。出しすぎないよう広告側が自動で間をあける
 function interstitial(type, name, done) {
-  if (!ADSENSE_CLIENT) return done();
-  adBreak({ type, name, ...adHooks, adBreakDone: done });
+  if (AD_MODE === 'cg') {
+    if (!cg || type === 'pause') return done(); // CrazyGames は一時停止ボタンでの広告が禁止
+    try { return cg.ad.requestAd('midgame', { adStarted: adStart, adFinished: () => { adEnd(); done(); }, adError: () => { adEnd(); done(); } }); }
+    catch { return done(); }
+  }
+  /*WEB_ONLY*/
+  if (AD_MODE === 'adsense') return adBreak({ type, name, beforeAd: adStart, afterAd: adEnd, adBreakDone: done });
+  /*/WEB_ONLY*/
+  done();
 }
-// 動画広告（見たらごほうび）
+// 動画広告（最後まで見たらごほうび。失敗したらごほうびなし）
 function showRewarded(onReward, onFail) {
-  if (!ADSENSE_CLIENT) { // テスト表示
-    show('adsim'); let s = 3; $('adsimSec').textContent = s;
-    const iv = setInterval(() => { $('adsimSec').textContent = --s; if (s <= 0) { clearInterval(iv); onReward(); } }, 1000);
-    return;
+  if (AD_MODE === 'cg') {
+    if (!cg) return onFail(tr('noAd'));
+    try { return cg.ad.requestAd('rewarded', { adStarted: adStart, adFinished: () => { adEnd(); onReward(); }, adError: () => { adEnd(); onFail(tr('noAd')); } }); }
+    catch { return onFail(tr('noAd')); }
   }
-  let got = false;
-  adBreak({ type: 'reward', name: 'reward', ...adHooks,
-    beforeReward: showAd => showAd(), adViewed: () => { got = true; },
-    adBreakDone: info => got ? onReward() : onFail(info.breakStatus === 'viewed' ? '' : '今は広告がありません') });
+  /*WEB_ONLY*/
+  if (AD_MODE === 'adsense') {
+    let got = false;
+    return adBreak({ type: 'reward', name: 'reward', beforeAd: adStart, afterAd: adEnd,
+      beforeReward: showAd => showAd(), adViewed: () => { got = true; },
+      adBreakDone: info => got ? onReward() : onFail(info.breakStatus === 'viewed' ? '' : tr('noAd')) });
+  }
+  /*/WEB_ONLY*/
+  show('adsim'); let s = 3; $('adsimSec').textContent = s; // テスト表示（自分のパソコンだけ）
+  const iv = setInterval(() => { $('adsimSec').textContent = --s; if (s <= 0) { clearInterval(iv); onReward(); } }, 1000);
 }
-// 帯広告・四角い広告。見えている画面だけ、初めて表示したときに読み込む
+// 帯・四角い広告。その画面を表示したときに読み込む
 function fillAds(root) {
-  for (const el of root.querySelectorAll('.ad-slot:not(.filled)')) {
+  for (const el of root.querySelectorAll('.ad-slot')) {
+    if (AD_MODE === 'cg') {
+      try { Promise.resolve(cg?.banner.requestBanner({ id: el.id, width: 320, height: 100 })).catch(() => {}); } catch {}
+      continue;
+    }
+    if (el.classList.contains('filled')) continue;
     el.classList.add('filled');
+    if (AD_MODE === 'test') { el.classList.add('test'); el.textContent = tr('adSpace'); continue; }
+    /*WEB_ONLY*/
     const slot = AD_SLOTS[el.dataset.slot];
-    if (!ADSENSE_CLIENT || !slot) { el.classList.add('test'); el.textContent = '広告スペース（テスト）'; continue; }
-    el.innerHTML = `<ins class="adsbygoogle" style="display:inline-block;width:${el.clientWidth}px;height:${el.clientHeight}px" data-ad-client="${ADSENSE_CLIENT}" data-ad-slot="${slot}"></ins>`;
-    adsbygoogle.push({});
+    if (AD_MODE === 'adsense' && slot) {
+      el.innerHTML = `<ins class="adsbygoogle" style="display:inline-block;width:${el.clientWidth}px;height:${el.clientHeight}px" data-ad-client="${ADSENSE_CLIENT}" data-ad-slot="${slot}"></ins>`;
+      adsbygoogle.push({}); continue;
+    }
+    /*/WEB_ONLY*/
+    el.classList.add('hidden');
   }
 }
-fillAds($('banner'));
+document.documentElement.style.setProperty('--banner', BANNER_H + 'px');
+if (BANNER_H) fillAds($('banner')); else $('banner').classList.add('hidden');
+if (AD_MODE === 'none') document.querySelectorAll('button.ad').forEach(b => b.classList.add('hidden'));
 
 /* ===== 効果音（ファイルなし、その場で音を作る） ===== */
 let actx = null, lastHit = 0;
-function unlockAudio() { if (save.muted || adPlaying) return; actx ??= new AudioContext(); if (actx.state === 'suspended') actx.resume(); }
+function isMuted() { return save.muted || cgMuted; }
+function unlockAudio() { if (isMuted() || adPlaying) return; actx ??= new AudioContext(); if (actx.state === 'suspended') actx.resume(); }
 addEventListener('pointerdown', unlockAudio);
 function beep(freq, dur = 0.08, type = 'sine', vol = 0.15, slide = 1) {
-  if (save.muted || adPlaying || !actx) return;
+  if (isMuted() || adPlaying || !actx) return;
   const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime;
   o.type = type; o.frequency.setValueAtTime(freq, t0); o.frequency.exponentialRampToValueAtTime(freq * slide, t0 + dur);
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
@@ -189,7 +252,7 @@ scene.fog = new THREE.Fog('#ffd7a3', 45, 95);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
 let portrait = false, VW = 1, VH = 1;
 function resize() {
-  VW = innerWidth; VH = innerHeight - 60; // 下の60pxは帯広告
+  VW = innerWidth; VH = innerHeight - BANNER_H; // 下は帯広告
   renderer.setSize(VW, VH);
   portrait = VH > VW;
   camera.aspect = VW / VH; camera.fov = portrait ? 64 : 50;
@@ -336,12 +399,16 @@ function build() {
 
 /* ===== 画面 ===== */
 const screens = ['menu', 'win', 'lose', 'pause', 'adsim'];
-function show(id) { for (const s of screens) $(s).classList.toggle('hidden', s !== id); if (id) fillAds($(id)); }
+function show(id) {
+  for (const s of screens) $(s).classList.toggle('hidden', s !== id);
+  if (AD_MODE === 'cg') { try { cg?.banner.clearAllBanners(); } catch {} cgGame(id ? 'gameplayStop' : 'gameplayStart'); }
+  if (id) fillAds($(id));
+}
 const upgCost = () => Math.round(40 * 1.35 ** save.upg);
 function refreshUI() {
-  $('lvl').textContent = 'Lv ' + save.level; $('menuLv').textContent = 'レベル ' + save.level;
+  $('lvl').textContent = 'Lv ' + save.level; $('menuLv').textContent = tr('level', save.level);
   $('coins').textContent = '💰 ' + save.coins;
-  $('upgBtn').textContent = `なかま +1（💰${upgCost()}）`; $('upgBtn').disabled = save.coins < upgCost();
+  $('upgBtn').textContent = tr('upg', upgCost()); $('upgBtn').disabled = save.coins < upgCost();
   $('bonusBtn').disabled = bonusUsed; $('freeCoinBtn').disabled = coinUsed;
   $('muteBtn').textContent = save.muted ? '🔇' : '🔊';
 }
@@ -362,10 +429,10 @@ function win() {
   const mult = reached ? STEPS[reached - 1] : 1;
   earned = Math.round((10 + save.level * 4 + Math.sqrt(finishCount) * 4) * mult);
   save.coins += earned; persist(); refreshUI();
-  $('multTxt').textContent = reached ? `階段ボーナス ×${mult}` : '階段ボーナスなし';
+  $('multTxt').textContent = reached ? tr('bonusMult', mult) : tr('noBonus');
   $('earned').textContent = `+${earned} 💰`; $('tripleBtn').disabled = false; show('win');
 }
-function lose() { state = 'dead'; count = 0; sfx.lose(); $('reviveBtn').classList.toggle('hidden', revived); show('lose'); }
+function lose() { state = 'dead'; count = 0; sfx.lose(); $('reviveBtn').classList.toggle('hidden', revived || AD_MODE === 'none'); show('lose'); }
 function pause(withAd) {
   if (paused || !(state === 'run' || state === 'fight')) return;
   paused = true; show('pause');
@@ -392,7 +459,7 @@ $('quitBtn').onclick = build;
 $('muteBtn').onclick = () => {
   save.muted = !save.muted; persist(); refreshUI();
   if (save.muted) actx?.suspend(); else unlockAudio();
-  if (ADSENSE_CLIENT) adConfig({ sound: save.muted ? 'off' : 'on' });
+  /*WEB_ONLY*/if (AD_MODE === 'adsense') adConfig({ sound: save.muted ? 'off' : 'on' });/*/WEB_ONLY*/
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(false); });
 
