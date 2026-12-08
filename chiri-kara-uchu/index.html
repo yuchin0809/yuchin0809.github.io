@@ -647,7 +647,7 @@ function tick() {
 }
 
 /* ===== 自己チェック（?test をつけて開く） ===== */
-if (location.search.includes('test')) {
+if (new URLSearchParams(location.search).has('test')) { // includes('test') だとCrazyGamesのURLにも反応してしまった
   const ok = [];
   const g1 = [0, 0, null]; ok.push(act(g1, 0, 1) === 'merge' && g1[1] === 1 && g1[0] == null);
   const g2 = [0, null]; ok.push(act(g2, 0, 1) === 'move' && g2[1] === 0);
