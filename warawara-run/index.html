@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ワラワラ・ラン</title>
+<meta name="description" content="ワラワラ・ランは、ブラウザですぐ遊べる無料の3Dランゲーム。左右にドラッグして＋や×のゲートを選び、なかまを増やして敵の群れを倒そう。登録・ダウンロード不要、スマホでもパソコンでも遊べます。">
+<link rel="canonical" href="https://yuchin0809.github.io/warawara-run/">
+<meta property="og:title" content="ワラワラ・ラン｜ブラウザで遊べる無料ランゲーム">
+<meta property="og:description" content="ゲートを選んでなかまを増やし、敵の群れを倒す無料の3Dランゲーム。登録不要ですぐ遊べる。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yuchin0809.github.io/warawara-run/">
+<meta name="theme-color" content="#ffd7a3">
+<style>
+:root{--banner:60px}
+html,body{margin:0;height:100%;overflow:hidden;background:#ffd7a3;font-family:system-ui,"Hiragino Sans","Yu Gothic UI",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;color:#3a2a55}
+canvas{display:block;position:fixed;top:0;left:0}
+#hud{position:fixed;left:0;right:0;top:0;bottom:var(--banner);pointer-events:none}
+.top{position:absolute;top:12px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800}
+.pill{background:#fff;border-radius:999px;padding:6px 12px;box-shadow:0 3px 0 rgba(58,42,85,.12);white-space:nowrap}
+#bar{flex:1;height:10px;background:rgba(255,255,255,.6);border-radius:9px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#d95f00}
+.tag{position:absolute;transform:translate(-50%,-100%);background:#d95f00;color:#fff;font-weight:900;padding:2px 10px;border-radius:10px;font-size:20px;white-space:nowrap}
+.tag.enemy{background:#6a4fd6}
+#pop{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font-size:56px;font-weight:900;color:#fff;-webkit-text-stroke:2px rgba(58,42,85,.35);opacity:0;white-space:nowrap}
+#pop.go{animation:pop .7s ease-out}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-90%) scale(1)}}
+.screen{position:fixed;left:0;right:0;top:0;bottom:var(--banner);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;background:rgba(40,25,70,.66);color:#fff;text-align:center;padding:16px;overflow:auto}
+.hidden{display:none!important}
+h1{margin:0;font-size:44px;letter-spacing:.02em;text-shadow:0 4px 0 rgba(0,0,0,.18)}
+h2{margin:0;font-size:38px}
+p{margin:0;font-weight:700}
+button{font:inherit;font-weight:900;font-size:19px;border:0;border-radius:16px;padding:12px 24px;min-width:250px;background:#d95f00;color:#fff;box-shadow:0 5px 0 #9a4300;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #9a4300}
+button.sub{background:#fff;color:#3a2a55;box-shadow:0 5px 0 #c9bfd9}
+button.ad{background:#108a52;box-shadow:0 5px 0 #0a5c36}
+button.icon{pointer-events:auto;min-width:0;padding:5px 11px;font-size:17px;border-radius:999px;background:#fff;color:#3a2a55;box-shadow:0 3px 0 rgba(58,42,85,.12)}
+button:disabled{opacity:.45}
+.big{font-size:30px;font-weight:900}
+#banner{position:fixed;left:0;right:0;bottom:0;height:var(--banner);background:#2a1d40;display:flex;align-items:center;justify-content:center}
+.ad-slot{width:320px;max-width:100%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:rgba(255,255,255,.75)}
+.ad-slot.test{border:1px dashed rgba(255,255,255,.5);border-radius:8px;box-sizing:border-box}
+#banner .ad-slot{height:50px}
+.screen .ad-slot{height:100px;flex:none}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="top">
+    <button class="icon" id="pauseBtn" aria-label="一時停止">⏸</button>
+    <span class="pill" id="lvl">Lv 1</span><div id="bar"><i></i></div><span class="pill" id="coins">💰 0</span>
+    <button class="icon" id="muteBtn" aria-label="音のオンとオフ">🔊</button>
+  </div>
+  <div class="tag" id="ptag">1</div>
+  <div class="tag enemy" id="etag0"></div><div class="tag enemy" id="etag1"></div><div class="tag enemy" id="etag2"></div>
+  <div id="pop"></div>
+</div>
+
+<div class="screen" id="menu">
+  <h1>ワラワラ・ラン</h1>
+  <p>左右に動かしてゲートを選び、なかまを増やして敵を倒そう！</p>
+  <p class="big" id="menuLv">レベル 1</p>
+  <button id="startBtn">スタート</button>
+  <button class="sub" id="upgBtn">なかま +1</button>
+  <button class="ad" id="bonusBtn">▶ 動画を見て +10人でスタート</button>
+  <button class="ad" id="freeCoinBtn">▶ 動画を見て 💰+50</button>
+  <div class="ad-slot" data-slot="box"></div>
+  <a href="about.html" style="color:#fff;font-weight:700;font-size:14px">遊び方・プライバシーポリシー</a>
+</div>
+
+<div class="screen hidden" id="win">
+  <h2>クリア！</h2>
+  <p id="multTxt">階段ボーナス ×1</p>
+  <p class="big" id="earned">+0 💰</p>
+  <button class="ad" id="tripleBtn">▶ 動画を見て 3倍</button>
+  <button class="sub" id="nextBtn">次へ</button>
+  <div class="ad-slot" data-slot="box"></div>
+</div>
+
+<div class="screen hidden" id="lose">
+  <h2>やられた…</h2>
+  <button class="ad" id="reviveBtn">▶ 動画を見て 復活</button>
+  <button class="sub" id="retryBtn">もう一回</button>
+  <div class="ad-slot" data-slot="box"></div>
+</div>
+
+<div class="screen hidden" id="pause">
+  <h2>一時停止</h2>
+  <button id="resumeBtn">つづける</button>
+  <button class="sub" id="quitBtn">やめてメニューへ</button>
+  <div class="ad-slot" data-slot="box"></div>
+</div>
+
+<div class="screen hidden" id="adsim" style="background:#111;bottom:0">
+  <p>広告（テスト表示）</p><p class="big" id="adsimSec">3</p>
+  <p style="opacity:.7;font-size:13px">ADSENSE_CLIENT を入れると本物の広告に変わります</p>
+</div>
+
+<div id="banner"><div class="ad-slot" data-slot="banner"></div></div>
+
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const save = Object.assign({ level: 1, coins: 0, upg: 0, muted: false }, JSON.parse(localStorage.getItem('warawara') || '{}'));
+const persist = () => localStorage.setItem('warawara', JSON.stringify(save));
+
+/* ===== 広告 =====
+   AdSense の審査に通ったら：
+   ・ADSENSE_CLIENT に ca-pub-… を入れる（全画面広告と動画広告が本物になる）
+   ・AdSenseで「広告ユニット」を2つ作って、その番号を AD_SLOTS に入れる（下の帯と、各画面の四角い広告）
+   空のあいだはテスト表示になる。 */
+const ADSENSE_CLIENT = '';
+const AD_SLOTS = { banner: '', box: '' };
+window.adsbygoogle = window.adsbygoogle || [];
+const adBreak = o => adsbygoogle.push(o), adConfig = adBreak;
+let adPlaying = false;
+const adHooks = { beforeAd: () => { adPlaying = true; actx?.suspend(); }, afterAd: () => { adPlaying = false; if (!save.muted) actx?.resume(); } };
+if (ADSENSE_CLIENT) {
+  const s = document.createElement('script');
+  s.async = true; s.crossOrigin = 'anonymous';
+  s.dataset.adbreakTest = 'on'; // 本番公開のときはこの行を消す
+  s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ADSENSE_CLIENT;
+  document.head.append(s);
+  adConfig({ preloadAdBreaks: 'on', sound: save.muted ? 'off' : 'on' });
+  adBreak({ type: 'preroll', adBreakDone: () => {} }); // ゲームを開いた直後の広告
+}
+// 全画面広告（type: next=次のレベル前 / pause=一時停止のとき）。出すかどうか・頻度はGoogleが自動で調整する
+function interstitial(type, name, done) {
+  if (!ADSENSE_CLIENT) return done();
+  adBreak({ type, name, ...adHooks, adBreakDone: done });
+}
+// 動画広告（見たらごほうび）
+function showRewarded(onReward, onFail) {
+  if (!ADSENSE_CLIENT) { // テスト表示
+    show('adsim'); let s = 3; $('adsimSec').textContent = s;
+    const iv = setInterval(() => { $('adsimSec').textContent = --s; if (s <= 0) { clearInterval(iv); onReward(); } }, 1000);
+    return;
+  }
+  let got = false;
+  adBreak({ type: 'reward', name: 'reward', ...adHooks,
+    beforeReward: showAd => showAd(), adViewed: () => { got = true; },
+    adBreakDone: info => got ? onReward() : onFail(info.breakStatus === 'viewed' ? '' : '今は広告がありません') });
+}
+// 帯広告・四角い広告。見えている画面だけ、初めて表示したときに読み込む
+function fillAds(root) {
+  for (const el of root.querySelectorAll('.ad-slot:not(.filled)')) {
+    el.classList.add('filled');
+    const slot = AD_SLOTS[el.dataset.slot];
+    if (!ADSENSE_CLIENT || !slot) { el.classList.add('test'); el.textContent = '広告スペース（テスト）'; continue; }
+    el.innerHTML = `<ins class="adsbygoogle" style="display:inline-block;width:${el.clientWidth}px;height:${el.clientHeight}px" data-ad-client="${ADSENSE_CLIENT}" data-ad-slot="${slot}"></ins>`;
+    adsbygoogle.push({});
+  }
+}
+fillAds($('banner'));
+
+/* ===== 効果音（ファイルなし、その場で音を作る） ===== */
+let actx = null, lastHit = 0;
+function unlockAudio() { if (save.muted || adPlaying) return; actx ??= new AudioContext(); if (actx.state === 'suspended') actx.resume(); }
+addEventListener('pointerdown', unlockAudio);
+function beep(freq, dur = 0.08, type = 'sine', vol = 0.15, slide = 1) {
+  if (save.muted || adPlaying || !actx) return;
+  const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime;
+  o.type = type; o.frequency.setValueAtTime(freq, t0); o.frequency.exponentialRampToValueAtTime(freq * slide, t0 + dur);
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(t0 + dur);
+}
+const sfx = {
+  good: () => beep(520, 0.15, 'triangle', 0.2, 1.8),
+  bad: () => beep(320, 0.25, 'sawtooth', 0.1, 0.5),
+  hit: () => { const n = performance.now(); if (n - lastHit > 70) { lastHit = n; beep(150 + Math.random() * 90, 0.05, 'square', 0.04); } },
+  splat: () => beep(110, 0.2, 'sine', 0.3, 0.35),
+  step: i => beep(420 + i * 70, 0.12, 'triangle', 0.18, 1.2),
+  goal: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.2), i * 110)),
+  lose: () => [392, 330, 262].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'sawtooth', 0.08), i * 150)),
+};
+
+/* ===== 3D ===== */
+const W = 10, HALF = 5, SPEED = 9, MAXP = 300, MAXE = 700, SP = 0.36;
+const STEPS = [1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 5], STEP_LEN = 3, RISE = 0.4;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#ffd7a3');
+scene.fog = new THREE.Fog('#ffd7a3', 45, 95);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+let portrait = false, VW = 1, VH = 1;
+function resize() {
+  VW = innerWidth; VH = innerHeight - 60; // 下の60pxは帯広告
+  renderer.setSize(VW, VH);
+  portrait = VH > VW;
+  camera.aspect = VW / VH; camera.fov = portrait ? 64 : 50;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+scene.add(new THREE.HemisphereLight('#fff7ee', '#e39a5c', 1.7));
+const sun = new THREE.DirectionalLight('#fff', 1.5); sun.position.set(-4, 10, 6); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: '#f4a95f' }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.3; scene.add(ground);
+
+// キャラ：丸い頭＋カプセルの体だけのシンプルな人
+const bodyG = new THREE.CapsuleGeometry(0.2, 0.36, 3, 8); bodyG.translate(0, 0.38, 0);
+const headG = new THREE.SphereGeometry(0.19, 12, 10); headG.translate(0, 0.88, 0);
+function crowdMesh(color, max) {
+  const m = new THREE.MeshLambertMaterial({ color });
+  const c = { b: new THREE.InstancedMesh(bodyG, m, max), h: new THREE.InstancedMesh(headG, m, max) };
+  c.b.frustumCulled = c.h.frustumCulled = false; scene.add(c.b, c.h); return c;
+}
+const ORANGE = '#ff8a1f', PURPLE = '#7a5cf0';
+const P = crowdMesh(ORANGE, MAXP), EN = crowdMesh(PURPLE, MAXE), ST = crowdMesh(ORANGE, 400);
+const M = new THREE.Matrix4();
+function put(c, i, x, y, z, s) { M.makeScale(s, s, s); M.setPosition(x, y, z); c.b.setMatrixAt(i, M); c.h.setMatrixAt(i, M); }
+function flush(c, n) { c.b.count = c.h.count = n; c.b.instanceMatrix.needsUpdate = c.h.instanceMatrix.needsUpdate = true; }
+// ひまわりの種の並び方で、人数が増えても丸く固まる
+const FX = [], FZ = [];
+for (let i = 0; i < MAXE; i++) { const r = SP * Math.sqrt(i), a = i * 2.39996; FX.push(r * Math.cos(a)); FZ.push(r * Math.sin(a)); }
+const radius = n => SP * Math.sqrt(Math.min(n, MAXP)) + 0.25;
+
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+
+/* ===== インクの飛び散り ===== */
+const splatTex = [1, 2, 3].map(seed => canvasTex(128, 128, g => {
+  const r = rng(seed * 991); g.fillStyle = g.strokeStyle = '#fff';
+  g.beginPath(); g.arc(64, 64, 26, 0, 7); g.fill();
+  for (let i = 0; i < 16; i++) {
+    const a = r() * 6.28, d = 20 + r() * 34, s = 3 + r() * 9, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d;
+    g.lineWidth = s * 0.9; g.beginPath(); g.moveTo(64, 64); g.lineTo(x, y); g.stroke();
+    g.beginPath(); g.arc(x, y, s, 0, 7); g.fill();
+    g.beginPath(); g.arc(64 + Math.cos(a) * (d + 8 + r() * 6), 64 + Math.sin(a) * (d + 8 + r() * 6), 1 + r() * 3, 0, 7); g.fill();
+  }
+}));
+const splatGeo = new THREE.PlaneGeometry(1, 1); splatGeo.rotateX(-Math.PI / 2);
+const splats = [];
+for (let i = 0; i < 140; i++) {
+  const m = new THREE.Mesh(splatGeo, new THREE.MeshBasicMaterial({ map: splatTex[i % 3], transparent: true, depthWrite: false }));
+  m.visible = false; m.position.y = 0.015 + i * 0.0003; scene.add(m); splats.push(m);
+}
+let splatI = 0;
+function splat(x, z, color, size) {
+  const m = splats[splatI++ % splats.length];
+  m.material.color.set(color); m.position.x = x; m.position.z = z; m.rotation.y = Math.random() * 6.28;
+  m.userData = { s: size, t: 0 }; m.scale.setScalar(0.01); m.visible = true;
+}
+
+/* ===== ステージ作り ===== */
+const apply = (n, o) => o.op === '+' ? n + o.v : o.op === '×' ? n * o.v : o.op === '−' ? n - o.v : Math.floor(n / o.v);
+const isGood = o => o.op === '+' || o.op === '×';
+function genLevel(lv) {
+  const r = rng(lv * 7919 + 13), ri = (a, b) => a + Math.floor(r() * (b - a + 1));
+  const G = [], E = [], O = [];
+  let b = 1, z = -22; // b = 一番いい道を選んだときの人数（強化なしで計算＝強化すると楽になる）
+  const goodOpt = () => b < 15 || b > 200 || r() < 0.45 ? { op: '+', v: 5 * ri(2, 6) + 5 * Math.floor(Math.min(b, 300) / 25) } : { op: '×', v: ri(2, 3) };
+  const badOpt = () => r() < 0.55 ? { op: '−', v: 5 * ri(1, Math.max(1, Math.floor(b * 0.15))) + 5 } : { op: '÷', v: ri(2, 3) };
+  const segs = 4 + Math.min(lv, 8);
+  for (let s = 0; s < segs; s++) {
+    let A = goodOpt(), B = s === 0 || r() < 0.3 ? goodOpt() : badOpt();
+    if (r() < 0.5) [A, B] = [B, A];
+    G.push({ z, opts: [A, B] });
+    b = Math.max(apply(b, A), apply(b, B));
+    // 回る棒：道の片側だけなので、反対側に逃げればよけられる
+    if (lv >= 2 && s > 0 && r() < 0.5) O.push({ z: z - 8, x: r() < 0.5 ? -2.5 : 2.5, speed: (r() < 0.5 ? -1 : 1) * (1.8 + Math.min(lv, 10) * 0.12), a: r() * 3 });
+    z -= 16;
+    if (s > 0 && r() < 0.8) { const n = Math.max(2, Math.floor(b * (0.3 + Math.min(lv, 10) * 0.035))); E.push({ z, n }); b -= n; z -= 16; }
+  }
+  const boss = Math.max(5, Math.floor(b * 0.6)); E.push({ z, n: boss, boss: true }); z -= 18;
+  return { G, E, O, finishZ: z };
+}
+
+const levelGroup = new THREE.Group(); scene.add(levelGroup);
+function labelTex(text) {
+  return canvasTex(256, 128, g => {
+    g.font = '900 100px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 8; g.strokeStyle = 'rgba(40,25,70,.45)'; g.strokeText(text, 128, 68); g.fillStyle = '#fff'; g.fillText(text, 128, 68);
+  });
+}
+const box = (w, h, d, color) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+let gates, enemies, obstacles, finishZ, stairZ0, stairEnd, steps, stays;
+let px, pz, count, speed, state, fightWith, revived, paused = false, prevShown = 0, acc = 0;
+let finishCount, stepCost, reached, dropped, endT, earned, bonusUsed, coinUsed;
+const curX = new Float32Array(MAXP), curZ = new Float32Array(MAXP);
+const groundH = z => z > stairZ0 ? 0 : z <= stairEnd ? STEPS.length * RISE : (Math.floor((stairZ0 - z) / STEP_LEN) + 1) * RISE;
+
+function build() {
+  levelGroup.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
+  levelGroup.clear();
+  ({ G: gates, E: enemies, O: obstacles, finishZ } = genLevel(save.level));
+  stairZ0 = finishZ - 6; stairEnd = stairZ0 - STEPS.length * STEP_LEN;
+  const len = 20 - stairZ0, mid = 20 - len / 2;
+  const tex = canvasTex(64, 64, g => { g.fillStyle = '#fff8ef'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#ffeedd'; g.fillRect(0, 0, 64, 32); });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, len / 6);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(W, len), new THREE.MeshLambertMaterial({ map: tex }));
+  road.rotation.x = -Math.PI / 2; road.position.z = mid; levelGroup.add(road);
+  for (const sx of [-1, 1]) { const rail = box(0.4, 0.5, len, '#ff9d5c'); rail.position.set(sx * (HALF + 0.2), 0.1, mid); levelGroup.add(rail); }
+  for (const g of gates) {
+    g.meshes = [];
+    g.opts.forEach((o, i) => {
+      const x = i ? HALF / 2 : -HALF / 2;
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(HALF - 0.3, 2.2), new THREE.MeshBasicMaterial({ color: isGood(o) ? '#2fb8ff' : '#ff4f6d', transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false }));
+      panel.position.set(x, 1.1, g.z);
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshBasicMaterial({ map: labelTex(o.op + o.v), transparent: true, depthWrite: false }));
+      label.position.set(x, 1.2, g.z + 0.02);
+      levelGroup.add(panel, label); g.meshes.push(panel, label);
+    });
+    for (const x of [-HALF, 0, HALF]) { const post = box(0.3, 2.6, 0.3, '#4b3a6b'); post.position.set(x, 1.3, g.z); levelGroup.add(post); g.meshes.push(post); }
+  }
+  for (const o of obstacles) {
+    o.group = new THREE.Group(); o.group.position.set(o.x, 0, o.z);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 1, 12), new THREE.MeshLambertMaterial({ color: '#4b3a6b' }));
+    post.position.y = 0.5;
+    const bar = box(4.4, 0.35, 0.35, '#e8344e'); bar.position.y = 0.6;
+    o.group.add(post, bar); levelGroup.add(o.group);
+  }
+  const ft = canvasTex(10, 2, g => { for (let i = 0; i < 10; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#3a2a55' : '#fff'; g.fillRect(i, j, 1, 1); } });
+  ft.magFilter = THREE.NearestFilter;
+  const fin = new THREE.Mesh(new THREE.PlaneGeometry(W, 2), new THREE.MeshBasicMaterial({ map: ft }));
+  fin.rotation.x = -Math.PI / 2; fin.position.set(0, 0.02, finishZ); levelGroup.add(fin);
+  // ゴールの先の階段（1段ごとに倍率が上がる）
+  steps = STEPS.map((m, i) => {
+    const h = (i + 1) * RISE, zc = stairZ0 - (i + 0.5) * STEP_LEN;
+    const st = box(W, h, STEP_LEN, new THREE.Color().setHSL(0.72, 0.55, 0.66 - i * 0.025)); st.position.set(0, h / 2, zc);
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.5), new THREE.MeshBasicMaterial({ map: labelTex('×' + m), transparent: true, depthWrite: false }));
+    lab.rotation.x = -Math.PI / 2; lab.position.set(0, h + 0.02, zc);
+    levelGroup.add(st, lab); return st;
+  });
+  const top = box(W, STEPS.length * RISE, 120, '#9d86f5'); top.position.set(0, STEPS.length * RISE / 2, stairEnd - 60); levelGroup.add(top);
+
+  splats.forEach(m => m.visible = false);
+  px = 0; pz = 0; count = 1 + save.upg; speed = SPEED; state = 'menu'; fightWith = null; revived = false; paused = false;
+  stays = []; bonusUsed = coinUsed = false; curX.fill(0); curZ.fill(0);
+  refreshUI(); show('menu');
+}
+
+/* ===== 画面 ===== */
+const screens = ['menu', 'win', 'lose', 'pause', 'adsim'];
+function show(id) { for (const s of screens) $(s).classList.toggle('hidden', s !== id); if (id) fillAds($(id)); }
+const upgCost = () => Math.round(40 * 1.35 ** save.upg);
+function refreshUI() {
+  $('lvl').textContent = 'Lv ' + save.level; $('menuLv').textContent = 'レベル ' + save.level;
+  $('coins').textContent = '💰 ' + save.coins;
+  $('upgBtn').textContent = `なかま +1（💰${upgCost()}）`; $('upgBtn').disabled = save.coins < upgCost();
+  $('bonusBtn').disabled = bonusUsed; $('freeCoinBtn').disabled = coinUsed;
+  $('muteBtn').textContent = save.muted ? '🔇' : '🔊';
+}
+function pop(text) { const e = $('pop'); e.textContent = text; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
+function startGoal() {
+  state = 'goal'; finishCount = count; stepCost = 3 + save.level;
+  reached = Math.min(STEPS.length, Math.floor((count - 1) / stepCost)); // 最低1人は残して、遠くへ走り去らせる
+  dropped = 0; sfx.goal();
+}
+function dropOnStep(s) { // 階段の1段ごとに何人かがその段に残る
+  count -= stepCost;
+  const h = (s + 1) * RISE, zc = stairZ0 - (s + 0.5) * STEP_LEN;
+  for (let j = 0; j < Math.min(stepCost, 40) && stays.length < 400; j++) stays.push([FX[j] * 1.3, h, zc + FZ[j] * 0.45]);
+  steps[s].material.color.set('#ffb52e'); pop('×' + STEPS[s]); sfx.step(s);
+}
+function win() {
+  state = 'win';
+  const mult = reached ? STEPS[reached - 1] : 1;
+  earned = Math.round((10 + save.level * 4 + Math.sqrt(finishCount) * 4) * mult);
+  save.coins += earned; persist(); refreshUI();
+  $('multTxt').textContent = reached ? `階段ボーナス ×${mult}` : '階段ボーナスなし';
+  $('earned').textContent = `+${earned} 💰`; $('tripleBtn').disabled = false; show('win');
+}
+function lose() { state = 'dead'; count = 0; sfx.lose(); $('reviveBtn').classList.toggle('hidden', revived); show('lose'); }
+function pause(withAd) {
+  if (paused || !(state === 'run' || state === 'fight')) return;
+  paused = true; show('pause');
+  if (withAd) interstitial('pause', 'pause', () => {});
+}
+
+$('startBtn').onclick = () => { state = 'run'; show(null); };
+$('upgBtn').onclick = () => { if (save.coins < upgCost()) return; save.coins -= upgCost(); save.upg++; persist(); count++; refreshUI(); };
+$('bonusBtn').onclick = () => showRewarded(() => { bonusUsed = true; count += 10; refreshUI(); show('menu'); }, msg => { show('menu'); if (msg) alert(msg); });
+$('freeCoinBtn').onclick = () => showRewarded(() => { coinUsed = true; save.coins += 50; persist(); refreshUI(); show('menu'); }, msg => { show('menu'); if (msg) alert(msg); });
+$('tripleBtn').onclick = () => {
+  $('tripleBtn').disabled = true;
+  showRewarded(() => { save.coins += earned * 2; persist(); refreshUI(); $('earned').textContent = `+${earned * 3} 💰`; show('win'); },
+    msg => { $('tripleBtn').disabled = false; show('win'); if (msg) alert(msg); });
+};
+$('nextBtn').onclick = () => { save.level++; persist(); if (save.level >= 3) interstitial('next', 'next-level', build); else build(); };
+$('retryBtn').onclick = () => save.level >= 2 ? interstitial('next', 'retry', build) : build();
+$('reviveBtn').onclick = () => showRewarded(() => {
+  revived = true; count = 15 + save.upg; if (fightWith) fightWith.n = 0; fightWith = null; state = 'run'; show(null);
+}, msg => { show('lose'); if (msg) alert(msg); });
+$('pauseBtn').onclick = () => pause(true);
+$('resumeBtn').onclick = () => { paused = false; show(null); };
+$('quitBtn').onclick = build;
+$('muteBtn').onclick = () => {
+  save.muted = !save.muted; persist(); refreshUI();
+  if (save.muted) actx?.suspend(); else unlockAudio();
+  if (ADSENSE_CLIENT) adConfig({ sound: save.muted ? 'off' : 'on' });
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(false); });
+
+/* ===== 操作 ===== */
+let drag = null; const keys = {};
+const AUTO = location.search.includes('auto'); // テスト用：?auto で自動操作（いい方のゲートを選ぶ）
+renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, px }; });
+addEventListener('pointermove', e => { if (drag) px = drag.px + (e.clientX - drag.x) / Math.min(VW, 500) * W; });
+addEventListener('pointerup', () => drag = null);
+addEventListener('keydown', e => keys[e.key] = true);
+addEventListener('keyup', e => keys[e.key] = false);
+
+/* ===== ゲームの進行 ===== */
+function update(dt) {
+  if (state === 'run') {
+    const allDead = enemies.every(e => e.n <= 0); // ボスまで倒したら加速
+    speed += ((allDead ? SPEED * 1.7 : SPEED) - speed) * Math.min(1, dt * 2);
+    pz -= speed * dt;
+    if (keys.ArrowLeft || keys.a) px -= 9 * dt;
+    if (keys.ArrowRight || keys.d) px += 9 * dt;
+    if (AUTO) { const g = gates.find(g => !g.used); if (g) px += ((apply(count, g.opts[0]) >= apply(count, g.opts[1]) ? -2.5 : 2.5) - px) * Math.min(1, dt * 4); }
+    for (const g of gates) if (!g.used && pz <= g.z) {
+      g.used = true; const o = g.opts[px < 0 ? 0 : 1];
+      count = Math.max(0, apply(count, o)); g.meshes.forEach(m => m.visible = false); pop(o.op + o.v);
+      isGood(o) ? sfx.good() : sfx.bad();
+      if (count <= 0) return lose();
+    }
+    for (const o of obstacles) {
+      if (Math.abs(o.z - pz) > radius(count) + 2.5) continue;
+      const c = Math.cos(o.a), s = Math.sin(o.a); let hits = 0;
+      for (let i = 0; i < Math.min(count, MAXP); i++) {
+        const dx = px + curX[i] - o.x, dz = pz + curZ[i] - o.z;
+        if (Math.abs(dx * c - dz * s) < 2.2 && Math.abs(dx * s + dz * c) < 0.3) { hits++; if (hits < 4) splat(px + curX[i], pz + curZ[i], ORANGE, 0.8); }
+      }
+      if (hits) { count -= Math.min(hits, Math.max(1, Math.ceil(count * 0.08))); sfx.hit(); if (count <= 0) return lose(); }
+    }
+    for (const e of enemies) if (e.n > 0 && pz - e.z < radius(count) + radius(e.n) + 0.3) { state = 'fight'; fightWith = e; acc = 0; break; }
+    if (pz <= finishZ) startGoal();
+  } else if (state === 'fight') {
+    const e = fightWith;
+    e.z += (pz - (radius(count) + radius(e.n)) * 0.45 - e.z) * Math.min(1, dt * 4); // 敵がこっちに突っ込んでくる
+    e.x = (e.x || 0) + (px - (e.x || 0)) * Math.min(1, dt * 3);
+    const cz = (pz + e.z) / 2, sp = Math.min(radius(Math.min(count, e.n)), 3);
+    for (acc += dt; acc > 0.05 && count > 0 && e.n > 0; acc -= 0.05) {
+      const k = Math.min(count, e.n, Math.max(1, Math.ceil(Math.min(count, e.n) * 0.1)));
+      count -= k; e.n -= k;
+      const size = 0.9 + Math.random() * 0.8 + Math.sqrt(k) * 0.15;
+      splat(px + (Math.random() - 0.5) * sp * 2, cz + (Math.random() - 0.5) * 1.5, ORANGE, size);
+      splat(px + (Math.random() - 0.5) * sp * 2, cz + (Math.random() - 0.5) * 1.5, PURPLE, size);
+      sfx.hit();
+    }
+    if (count <= 0 || e.n <= 0) { // 最後にドバッと飛び散る
+      for (let i = 0; i < 4; i++) splat(px + (Math.random() - 0.5) * 3, cz + (Math.random() - 0.5) * 2, i % 2 ? PURPLE : ORANGE, 2.2 + Math.random() * 1.5);
+      sfx.splat();
+    }
+    if (count <= 0) return lose();
+    if (e.n <= 0) { fightWith = null; state = 'run'; }
+  } else if (state === 'goal') {
+    pz -= SPEED * 1.9 * dt; px += -px * Math.min(1, dt * 3);
+    const i = Math.floor((stairZ0 - pz) / STEP_LEN);
+    while (dropped < reached && i >= dropped) dropOnStep(dropped++);
+    if (pz <= stairEnd - 40) { state = 'end'; endT = 0.6; }
+    return;
+  } else if (state === 'end') {
+    if ((endT -= dt) <= 0) win();
+    return;
+  }
+  const lim = Math.max(0, HALF - radius(count));
+  px = Math.min(lim, Math.max(-lim, px));
+}
+
+const v = new THREE.Vector3();
+function tag(el, x, y, z, text) {
+  v.set(x, y, z).project(camera);
+  if (!text || v.z > 1) { el.style.display = 'none'; return; }
+  el.style.display = ''; el.textContent = text;
+  el.style.left = (v.x * .5 + .5) * VW + 'px'; el.style.top = (-v.y * .5 + .5) * VH + 'px';
+}
+
+let last = performance.now(), t = 0;
+function frame(now) {
+  const dt = Math.min(0.25, (now - last) / 1000); last = now; t += dt;
+  if (!paused && !adPlaying) for (let left = dt; left > 0; left -= 0.05) update(Math.min(0.05, left)); // 遅いスマホでもスローにならないよう細かく刻んで進める
+  for (const o of obstacles) { if (!paused) o.a += o.speed * dt; o.group.rotation.y = o.a; }
+  for (const m of splats) if (m.visible && m.userData.t < 1) { m.userData.t += dt * 7; m.scale.setScalar(m.userData.s * Math.min(1, m.userData.t)); }
+
+  // カメラ：階段の途中で止まり、なかまが遠くへ走り去るのを見送る
+  const camZ = Math.max(pz, stairZ0 - 8), lift = Math.max(0, (stairZ0 - camZ) / STEP_LEN * RISE);
+  const goalView = state === 'goal' || state === 'end';
+  camera.position.set(px * 0.25, (portrait ? 11 : 9) + lift, camZ + (portrait ? 11 : 10));
+  camera.lookAt(px * 0.25, lift + (goalView ? 1.5 : 0), camZ - 7);
+  ground.position.z = camZ - 100;
+
+  const moving = state === 'run' || state === 'fight' || state === 'goal';
+  const vis = state === 'end' || state === 'win' ? 0 : state === 'goal' ? Math.min(1, Math.max(0, (pz - (stairEnd - 40)) / 12)) : 1;
+  const shown = vis > 0 ? Math.min(count, MAXP) : 0;
+  for (let i = 0; i < shown; i++) {
+    curX[i] += (FX[i] - curX[i]) * Math.min(1, dt * 8); curZ[i] += (FZ[i] - curZ[i]) * Math.min(1, dt * 8);
+    const wz = pz + curZ[i];
+    put(P, i, px + curX[i], groundH(wz) + (moving ? Math.abs(Math.sin(t * 14 + i * 1.7)) * 0.15 : 0), wz, vis);
+  }
+  for (let i = shown; i < prevShown; i++) curX[i] = curZ[i] = 0;
+  prevShown = shown; flush(P, shown);
+  stays.forEach((s, i) => put(ST, i, s[0], s[1] + Math.abs(Math.sin(t * 8 + i)) * 0.12, s[2], 1));
+  flush(ST, stays.length);
+
+  let k = 0, ti = 0;
+  for (const e of enemies) {
+    if (e.n <= 0 || e.z > pz + 12 || e.z < pz - 70) continue;
+    const s = e.boss ? 1.3 : 1, hop = e === fightWith;
+    for (let i = 0; i < Math.min(e.n, 250) && k < MAXE; i++, k++) put(EN, k, (e.x || 0) + FX[i] * s, hop ? Math.abs(Math.sin(t * 16 + i)) * 0.12 : 0, e.z + FZ[i] * s, s);
+    if (ti < 3) tag($('etag' + ti++), e.x || 0, 1.8 * s, e.z, (e.boss ? '👑 ' : '') + e.n);
+  }
+  flush(EN, k);
+  while (ti < 3) tag($('etag' + ti++), 0, 0, 0, '');
+  tag($('ptag'), px, groundH(pz) + 1.7, pz, count > 0 && vis > 0.3 ? String(count) : '');
+  $('bar').firstElementChild.style.width = Math.min(100, pz / finishZ * 100) + '%';
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// 自己チェック：URLに ?test をつけると、全レベルが「正しく選べばクリアできる」か確かめる
+if (location.search.includes('test')) {
+  let bad = 0;
+  for (let lv = 1; lv <= 60; lv++) {
+    const { G, E, O } = genLevel(lv); let n = 1;
+    for (const ev of [...G, ...E].sort((a, b) => b.z - a.z)) n = ev.opts ? Math.max(apply(n, ev.opts[0]), apply(n, ev.opts[1])) : n - ev.n;
+    if (n <= 0) { bad++; console.error('クリア不能なレベル', lv, n); }
+    if (O.some(o => E.some(e => Math.abs(e.z - o.z) < 6))) { bad++; console.error('障害物と敵が近すぎる', lv); }
+  }
+  console.log(bad ? `NG: ${bad}個` : 'OK: 60レベル全部クリア可能');
+}
+
+build();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
