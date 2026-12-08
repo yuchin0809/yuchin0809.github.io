@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>ワラワラ・ラン</title>
+<title>ワラワラ・ラン｜数を増やして敵を倒す無料ブラウザゲーム</title>
 <!--CG_SDK-->
 <!--WEB_ONLY-->
 <meta name="google-adsense-account" content="ca-pub-6639952047790382">
-<meta name="description" content="ワラワラ・ランは、ブラウザですぐ遊べる無料の3Dランゲーム。左右にドラッグして＋や×のゲートを選び、なかまを増やして敵の群れを倒そう。登録・ダウンロード不要、スマホでもパソコンでも遊べます。">
+<meta name="description" content="ゲートを選んで仲間の数を増やし、敵の群衆を倒す無料ブラウザゲーム。インストール・登録不要で、スマホでもパソコンでもすぐ遊べる暇つぶし3Dランゲームです。">
 <link rel="canonical" href="https://yuchin0809.github.io/warawara-run/">
-<meta property="og:title" content="ワラワラ・ラン｜ブラウザで遊べる無料ランゲーム">
+<meta property="og:title" content="ワラワラ・ラン｜数を増やして敵を倒す無料ブラウザゲーム">
 <meta property="og:description" content="ゲートを選んでなかまを増やし、敵の群れを倒す無料の3Dランゲーム。登録不要ですぐ遊べる。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://yuchin0809.github.io/warawara-run/">
@@ -112,19 +112,19 @@ const persist = () => localStorage.setItem('warawara', JSON.stringify(save));
 /* ===== ことば（ブラウザが日本語なら日本語、それ以外は英語） ===== */
 const LANG = (new URLSearchParams(location.search).get('lang') || navigator.language || 'en').toLowerCase().startsWith('ja') ? 'ja' : 'en';
 const TEXT = {
-  ja: { title: 'ワラワラ・ラン', desc: '左右に動かしてゲートを選び、なかまを増やして敵を倒そう！', start: 'スタート', bonus: '▶ 動画を見て +10人でスタート',
+  ja: { title: 'ワラワラ・ラン', pageTitle: 'ワラワラ・ラン｜数を増やして敵を倒す無料ブラウザゲーム', desc: '左右に動かしてゲートを選び、なかまを増やして敵を倒そう！', start: 'スタート', bonus: '▶ 動画を見て +10人でスタート',
     freeCoin: '▶ 動画を見て 💰+50', about: '遊び方・プライバシーポリシー', clear: 'クリア！', triple: '▶ 動画を見て 3倍', next: '次へ', lost: 'やられた…',
     revive: '▶ 動画を見て 復活', retry: 'もう一回', paused: '一時停止', resume: 'つづける', quit: 'やめてメニューへ', adTest: '広告（テスト表示）',
     adSpace: '広告スペース（テスト）', noAd: '今は広告がありません', level: 'レベル {v}', upg: 'なかま +1（💰{v}）', bonusMult: '階段ボーナス ×{v}',
     noBonus: '階段ボーナスなし', pauseLbl: '一時停止', muteLbl: '音のオンとオフ' },
-  en: { title: 'WaraWara Run', desc: 'Swipe left and right to pick gates, grow your crowd and beat the enemy crowds!', start: 'Play', bonus: '▶ Watch ad: start with +10',
+  en: { title: 'WaraWara Run', pageTitle: 'WaraWara Run - Free Crowd Runner Game, Play Online', desc: 'Swipe left and right to pick gates, grow your crowd and beat the enemy crowds!', start: 'Play', bonus: '▶ Watch ad: start with +10',
     freeCoin: '▶ Watch ad: 💰+50', about: 'How to play / Privacy policy', clear: 'Cleared!', triple: '▶ Watch ad: 3x coins', next: 'Next', lost: 'Defeated...',
     revive: '▶ Watch ad: revive', retry: 'Retry', paused: 'Paused', resume: 'Resume', quit: 'Quit to menu', adTest: 'Ad (test)',
     adSpace: 'Ad space (test)', noAd: 'No ad available right now', level: 'Level {v}', upg: '+1 crowd (💰{v})', bonusMult: 'Stair bonus x{v}',
     noBonus: 'No stair bonus', pauseLbl: 'Pause', muteLbl: 'Sound on/off' },
 };
 const tr = (k, v) => (TEXT[LANG][k] ?? TEXT.en[k]).replace('{v}', v);
-document.documentElement.lang = LANG; document.title = tr('title');
+document.documentElement.lang = LANG; document.title = tr('pageTitle');
 document.querySelectorAll('[data-t]').forEach(e => e.textContent = tr(e.dataset.t));
 document.querySelectorAll('[data-a]').forEach(e => e.setAttribute('aria-label', tr(e.dataset.a)));
 
