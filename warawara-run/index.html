@@ -106,8 +106,12 @@ button:disabled{opacity:.45}
 import * as THREE from 'three';
 
 const $ = id => document.getElementById(id);
-const save = Object.assign({ level: 1, coins: 0, upg: 0, muted: false }, JSON.parse(localStorage.getItem('warawara') || '{}'));
-const persist = () => localStorage.setItem('warawara', JSON.stringify(save));
+// CrazyGames版はセーブをCrazyGamesのデータ機能に入れる（ログインすると別の端末でも続きから）。SDKの準備を待ってから読む
+const cgReady = window.CrazyGames ? window.CrazyGames.SDK.init().then(() => window.CrazyGames.SDK).catch(() => null) : Promise.resolve(null);
+const cgData = (await cgReady)?.data;
+const loadSave = () => { try { return (cgData ?? localStorage).getItem('warawara'); } catch { return localStorage.getItem('warawara'); } };
+const save = Object.assign({ level: 1, coins: 0, upg: 0, muted: false }, JSON.parse(loadSave() || '{}'));
+const persist = () => { const v = JSON.stringify(save); try { (cgData ?? localStorage).setItem('warawara', v); } catch { localStorage.setItem('warawara', v); } };
 
 /* ===== ことば（ブラウザが日本語なら日本語、それ以外は英語） ===== */
 const LANG = (new URLSearchParams(location.search).get('lang') || navigator.language || 'en').toLowerCase().startsWith('ja') ? 'ja' : 'en';
@@ -158,8 +162,9 @@ if (AD_MODE === 'adsense') {
   adBreak({ type: 'preroll', adBreakDone: () => {} }); // ゲームを開いた直後の広告
 }
 /*/WEB_ONLY*/
-if (AD_MODE === 'cg') window.CrazyGames?.SDK.init().then(() => {
-  cg = window.CrazyGames.SDK;
+if (AD_MODE === 'cg') cgReady.then(sdk => {
+  if (!sdk) return;
+  cg = sdk;
   const sync = () => { cgMuted = !!cg.game.settings?.muteAudio; if (cgMuted) actx?.suspend(); };
   sync(); cg.game.addSettingsChangeListener(sync);
 }).catch(() => {});
