@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>おかたづけポイ</title>
+<style>
+:root { --banner: 0px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #f3e3cf; color: #5a3b22;
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button { font-family: inherit; color: inherit; cursor: pointer; }
+.hidden { display: none !important; }
+
+#app { position: fixed; left: 0; right: 0; top: 0; bottom: var(--banner); max-width: 520px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 10px 12px; }
+#top { display: flex; align-items: center; gap: 8px; }
+.ibtn { width: 42px; height: 42px; border-radius: 14px; border: 0; background: #fff8ef; box-shadow: 0 3px 0 #e0c7a8; font-size: 19px; flex: none; }
+.ibtn:active, .tool:active, .btn:active { transform: translateY(3px); box-shadow: none; }
+#lv { flex: 1; font-weight: 900; font-size: 18px; }
+#lv .hard { background: #ff5d8f; color: #fff; font-size: 12px; border-radius: 99px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
+#left { font-size: 12px; font-weight: 800; opacity: .7; display: block; }
+.coin { background: #fff8ef; border-radius: 99px; padding: 6px 12px; font-weight: 900; box-shadow: 0 3px 0 #e0c7a8; }
+
+/* 箱 */
+#boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 6px; }
+.box { position: relative; height: 86px; border-radius: 10px 10px 14px 14px;
+  background: linear-gradient(#e9b97f, #d79d60); box-shadow: inset 0 -7px 0 rgba(0,0,0,.07), 0 4px 0 #b97f45;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 4px 6px; }
+.box::before, .box::after { content: ''; position: absolute; top: -7px; width: 46%; height: 14px; background: #c88c4f; border-radius: 6px 6px 2px 2px; }
+.box::before { left: 3%; transform: skewX(-12deg); } .box::after { right: 3%; transform: skewX(12deg); }
+.box .emo { font-size: 32px; line-height: 1; filter: drop-shadow(0 2px 1px rgba(80,40,10,.3)); }
+.box .lab { background: #fffaf2; border-radius: 7px; padding: 2px 6px; font-size: 11px; font-weight: 800; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.box .bar { width: 84%; height: 7px; border-radius: 9px; background: rgba(90,50,20,.25); overflow: hidden; }
+.box .bar i { display: block; height: 100%; background: #6fdc8c; border-radius: 9px; transition: width .25s; }
+.box .cnt { position: absolute; top: 9px; right: 7px; font-size: 12px; font-weight: 900; color: #fff; text-shadow: 0 1px 0 #8a5a2b; }
+.box.empty { background: none; box-shadow: none; border: 3px dashed #e0c7a8; }
+.box.empty::before, .box.empty::after { display: none; }
+.box.bump { animation: bump .25s; }
+.box.pop { animation: pop .4s .35s backwards; }
+.ghost { position: fixed; z-index: 30; pointer-events: none; animation: close .55s .25s forwards; }
+@keyframes bump { 50% { transform: scale(1.08); } }
+@keyframes pop { from { transform: scale(0); } 70% { transform: scale(1.1); } }
+@keyframes close { 40% { transform: scale(1.12); } to { transform: scale(.2) translateY(-40px); opacity: 0; } }
+
+/* 置き場 */
+#tray { display: grid; gap: 5px; background: #fff8ef; border-radius: 16px; padding: 6px; box-shadow: 0 3px 0 #e0c7a8; transition: background .3s; }
+#tray.warn { background: #ffe1d6; animation: warn 1s infinite; }
+@keyframes warn { 50% { box-shadow: 0 3px 0 #e0c7a8, 0 0 0 3px #ff8a6b; } }
+.slot { aspect-ratio: 1; background: #f1dfc8; border-radius: 10px; display: grid; place-items: center; font-size: min(7.5vw, 30px); line-height: 1; box-shadow: inset 0 2px 3px rgba(0,0,0,.12); }
+.slot span.fly { opacity: 0; }
+
+/* 部屋 */
+#roomWrap { flex: 1; min-height: 0; display: grid; place-items: center; }
+#room { position: relative; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(40% 34% at 50% 52%, #f6d3c3 0 88%, #eab09c 88% 99%, transparent 100%),
+              repeating-linear-gradient(90deg, #dcab78 0 13%, #cf9d68 13% 13.6%);
+  box-shadow: inset 0 0 0 4px rgba(255,255,255,.35), 0 4px 0 #c69561; }
+.it { position: absolute; transform: translate(-50%, -50%) rotate(var(--r)); line-height: 1; cursor: pointer;
+  filter: drop-shadow(0 2px 1px rgba(80,40,10,.4)); transition: filter .2s; }
+.it.blk { filter: brightness(.62) saturate(.55) drop-shadow(0 2px 1px rgba(80,40,10,.4)); cursor: default; }
+.it.shake { animation: shake .3s; }
+.it.back { animation: backIn .3s; }
+@keyframes shake { 25% { transform: translate(-58%, -50%) rotate(var(--r)); } 75% { transform: translate(-42%, -50%) rotate(var(--r)); } }
+@keyframes backIn { from { transform: translate(-50%, -50%) rotate(var(--r)) scale(0); } }
+.flyer { position: fixed; z-index: 40; pointer-events: none; line-height: 1; transform: translate(-50%, -50%); transition: left .32s cubic-bezier(.3,.7,.4,1), top .32s cubic-bezier(.3,.7,.4,1), font-size .32s; }
+
+/* 道具 */
+#tools { display: flex; gap: 14px; justify-content: center; padding-bottom: 6px; }
+.tool { position: relative; width: 66px; height: 56px; border-radius: 16px; border: 0; background: #fff8ef; box-shadow: 0 4px 0 #e0c7a8; font-size: 26px; }
+.tool .badge { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); background: #ffad33; color: #fff; font-size: 11px; font-weight: 900; border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
+.tool .badge.ad { background: #3cbf73; }
+
+/* 画面 */
+.ov { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(60,35,15,.55); padding: 16px; }
+.card { background: #fff8ef; border-radius: 24px; padding: 22px 20px; width: min(100%, 360px); text-align: center; box-shadow: 0 8px 0 #e0c7a8; animation: pop .35s; max-height: 100%; overflow: auto; }
+.card h2 { margin: 0 0 6px; font-size: 24px; }
+.card p { margin: 6px 0; font-weight: 700; line-height: 1.6; }
+.btn { display: block; width: 100%; border: 0; border-radius: 16px; padding: 13px; margin-top: 12px; font-size: 18px; font-weight: 900; color: #fff; background: #ee6424; box-shadow: 0 5px 0 #c24e17; }
+.btn.green { background: #23a058; box-shadow: 0 5px 0 #17773f; }
+.btn.sub { background: #efe0cc; color: #7a5535; box-shadow: 0 5px 0 #d6bfa2; font-size: 16px; }
+.big-emo { font-size: 64px; line-height: 1.1; }
+.ad-slot { margin: 14px auto 0; width: 300px; max-width: 100%; height: 250px; }
+.app .ad-slot { width: 320px; height: 100px; } /* アプリはAdMobの320×100を上に重ねる */
+.app .card { padding-left: 10px; padding-right: 10px; animation: none; } /* 幅375でも320が入るように／動きの途中で広告の位置を測らないように */
+.ad-slot.test { display: grid; place-items: center; background: #e9dccb; border-radius: 12px; color: #9a7b5c; font-weight: 800; height: 120px; }
+
+#menu { background: radial-gradient(circle at 50% 30%, #fff3e2, #f3e3cf 70%); }
+#menu .inner { text-align: center; width: min(100%, 360px); }
+.logo { font-size: 44px; font-weight: 900; color: #e2571c; text-shadow: 0 4px 0 #fff, 0 7px 0 #e7c19b; letter-spacing: 1px; margin: 8px 0 2px; }
+.logo small { display: block; font-size: 15px; color: #8a6440; text-shadow: none; letter-spacing: 0; }
+.pile { position: relative; height: 190px; }
+.pile span { position: absolute; font-size: 52px; filter: drop-shadow(0 3px 1px rgba(80,40,10,.35)); animation: bob 2.4s ease-in-out infinite; }
+@keyframes bob { 50% { translate: 0 -8px; } }
+.mbtns { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+.plink { display: inline-block; margin-top: 22px; padding: 8px; font-size: 13px; font-weight: 700; color: #7a5535; }
+
+.steps { text-align: left; margin: 10px 0; }
+.step { display: flex; gap: 12px; align-items: center; background: #f6e8d6; border-radius: 14px; padding: 10px 12px; margin: 8px 0; font-weight: 800; line-height: 1.5; font-size: 14px; }
+.step b { font-size: 30px; flex: none; width: 44px; text-align: center; }
+.step .dim { filter: brightness(.5) saturate(.5); }
+
+#toast { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%) scale(.9); background: rgba(70,40,20,.9); color: #fff; font-weight: 800; padding: 10px 18px; border-radius: 99px; opacity: 0; transition: .2s; z-index: 70; pointer-events: none; white-space: nowrap; }
+#toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#banner { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; background: #e9dccb; color: #9a7b5c; display: grid; place-items: center; font-weight: 800; z-index: 45; }
+#adsim { position: fixed; inset: 0; z-index: 90; background: #222; color: #fff; display: grid; place-items: center; font-size: 20px; font-weight: 800; text-align: center; }
+#testOut { position: fixed; inset: 10px; z-index: 99; background: #fff; overflow: auto; font: 12px monospace; padding: 10px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button class="ibtn" id="pauseBtn" aria-label="一時停止">🏠</button>
+    <div id="lv">レベル 1<span id="left"></span></div>
+    <button class="ibtn" id="helpBtn" aria-label="遊び方">？</button>
+    <div class="coin">🪙 <span id="coinN">0</span></div>
+  </div>
+  <div id="boxes"></div>
+  <div id="tray"></div>
+  <div id="roomWrap"><div id="room"></div></div>
+  <div id="tools">
+    <button class="tool" id="undoBtn" aria-label="ひとつ戻す">↩️<span class="badge"></span></button>
+    <button class="tool" id="magBtn" aria-label="マグネット">🧲<span class="badge"></span></button>
+    <button class="tool" id="slotBtn" aria-label="置き場を1マス増やす">➕<span class="badge"></span></button>
+  </div>
+</div>
+
+<div id="menu" class="ov">
+  <div class="inner">
+    <div class="pile">
+      <span style="left:8%;top:60px">🧦</span><span style="left:30%;top:20px;animation-delay:-.6s">🧸</span>
+      <span style="left:55%;top:50px;animation-delay:-1.2s">📚</span><span style="left:76%;top:12px;animation-delay:-1.8s">👟</span>
+      <span style="left:20%;top:118px;animation-delay:-.9s">🍩</span><span style="left:44%;top:110px;font-size:70px;animation:none">📦</span>
+      <span style="left:70%;top:112px;animation-delay:-.3s">🎾</span>
+    </div>
+    <div class="logo">おかたづけポイ<small>ごちゃごちゃの部屋を箱にしまおう</small></div>
+    <button class="btn" id="playBtn">あそぶ</button>
+    <div class="mbtns">
+      <button class="ibtn" id="howBtn" aria-label="遊び方">？</button>
+      <button class="ibtn" id="muteBtn" aria-label="音">🔊</button>
+    </div>
+    <a class="plink" href="https://yuchin0809.github.io/okatazuke-poi/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a>
+  </div>
+</div>
+
+<div id="howto" class="ov hidden">
+  <div class="card">
+    <h2>あそびかた</h2>
+    <div class="steps">
+      <div class="step"><b>👆</b><div>ちらかった物を<b style="font-size:inherit;width:auto">タップ</b>してひろう</div></div>
+      <div class="step"><b>📦</b><div>上の<b style="font-size:inherit;width:auto">箱</b>に書いてある物は箱へ。ちがう物は下の<b style="font-size:inherit;width:auto">置き場</b>へ</div></div>
+      <div class="step"><b><span class="dim">🧦</span></b><div>暗い物は下にうもれてる。上の物をどかすと取れるよ</div></div>
+      <div class="step"><b>⚠️</b><div>置き場が<b style="font-size:inherit;width:auto">ぜんぶうまったら</b>負け！</div></div>
+    </div>
+    <button class="btn green" id="howOk">わかった！</button>
+  </div>
+</div>
+
+<div id="clear" class="ov hidden">
+  <div class="card">
+    <div class="big-emo">✨📦✨</div>
+    <h2>おかたづけ完了！</h2>
+    <p>🪙 +<span id="rewardN">0</span></p>
+    <button class="btn green" id="tripleBtn">▶ 動画を見て ×3</button>
+    <button class="btn" id="nextBtn">つぎへ</button>
+    <div class="ad-slot"></div>
+  </div>
+</div>
+
+<div id="fail" class="ov hidden">
+  <div class="card">
+    <div class="big-emo">😵</div>
+    <h2>置き場がいっぱい！</h2>
+    <button class="btn green" id="contAdBtn">▶ 動画で3つ部屋にもどして続ける</button>
+    <button class="btn" id="retryBtn">もう一回</button>
+    <button class="btn sub" id="failHome">ホームへ</button>
+    <div class="ad-slot"></div>
+  </div>
+</div>
+
+<div id="pause" class="ov hidden">
+  <div class="card">
+    <h2>ひと休み</h2>
+    <button class="btn green" id="resumeBtn">つづける</button>
+    <button class="btn" id="restartBtn">最初からやりなおす</button>
+    <button class="btn sub" id="homeBtn">ホームへ</button>
+    <div class="mbtns"><button class="ibtn" id="muteBtn2" aria-label="音">🔊</button></div>
+  </div>
+</div>
+
+<div id="banner" class="hidden">広告スペース（テスト）</div>
+<div id="adsim" class="hidden"><div>広告（テスト）<br><span id="adsimSec">3</span></div></div>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ===== 物のリスト（絵文字・名前） ===== */
+const TYPES = [['🧸','くま'],['👟','スニーカー'],['🧦','くつした'],['📚','本'],['🍎','りんご'],['🧢','ぼうし'],
+  ['🎾','テニスボール'],['⚽','サッカーボール'],['🖍️','クレヨン'],['🧩','パズル'],['🍌','バナナ'],['🥤','ジュース'],
+  ['🕶️','サングラス'],['🎀','リボン'],['🧤','てぶくろ'],['👕','Tシャツ'],['👖','ジーンズ'],['🎧','ヘッドホン'],
+  ['🎮','ゲーム機'],['🦆','アヒル'],['🍩','ドーナツ'],['🌻','ひまわり'],['🔑','かぎ'],['✏️','えんぴつ'],
+  ['🎈','ふうせん'],['🧁','カップケーキ'],['🍪','クッキー'],['☂️','かさ'],['🎲','サイコロ'],['💡','でんきゅう'],
+  ['🧽','スポンジ'],['🏀','バスケボール'],['🪀','ヨーヨー'],['🧴','ボトル'],['🐚','かいがら'],['🍄','きのこ']];
+
+/* ===== レベル作り（番号から毎回同じ部屋ができる） ===== */
+function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function params(n) {
+  const hard = n % 10 === 0;
+  return {
+    hard,
+    per: n < 4 ? 3 : n < 15 ? 4 : n < 40 ? 5 : 6,            // 箱1つに入れる数
+    T: Math.min(3 + Math.floor(n / 2) + (hard ? 2 : 0), 15),  // 箱の数（物の種類）
+    spread: Math.min(2 + n / 8 + (hard ? 2 : 0), 9),          // 大きいほど、後で使う物が上にのる＝むずかしい
+  };
+}
+const BR2 = 6.6 * 6.6; // 上の物の中心がこの近さなら「うもれてる」
+const isBlocked = (it, rem) => rem.some(o => o.z > it.z && (o.x - it.x) ** 2 + (o.y - it.y) ** 2 < BR2);
+
+// 箱がいっぱいになったら次の箱を出し、置き場の同じ物を吸いこむ（ゲームと自動チェックで共通）
+function settle(S) {
+  const ev = [];
+  for (let again = true; again;) {
+    again = false;
+    S.open.forEach((b, i) => {
+      if (!b || b.c < S.per) return;
+      const nt = S.qi < S.queue.length ? S.queue[S.qi++] : undefined;
+      const nb = nt === undefined ? null : { t: nt, c: 0 };
+      S.open[i] = nb; ev.push({ done: i });
+      if (nb) { const pulled = S.tray.filter(x => x.t === nt); S.tray = S.tray.filter(x => x.t !== nt); nb.c = pulled.length; ev.push({ open: i, pulled }); }
+      again = true;
+    });
+  }
+  return ev;
+}
+
+// 作った部屋を、置き場を少なくしたロボットが解けるか確かめる（解けなければ作り直し）
+function botSolve(L, slots) {
+  const S = { open: L.queue.slice(0, 3).map(t => ({ t, c: 0 })), qi: 3, queue: L.queue, tray: [], per: L.per };
+  const rem = L.items.slice(), qpos = t => L.queue.indexOf(t);
+  while (rem.length) {
+    const free = rem.filter(it => !isBlocked(it, rem));
+    let pick = free.find(it => S.open.some(b => b && b.t === it.t));
+    if (pick) S.open.find(b => b && b.t === pick.t).c++;
+    else { pick = free.reduce((a, b) => qpos(b.t) < qpos(a.t) ? b : a); S.tray.push({ t: pick.t }); if (S.tray.length >= slots) return false; }
+    rem.splice(rem.indexOf(pick), 1);
+    settle(S);
+  }
+  return S.open.every(b => !b);
+}
+
+function makeLevel(n) {
+  const P = params(n), botSlots = P.hard ? 7 : n < 10 ? 5 : 6;
+  let L;
+  for (let a = 0; a < 80; a++) {
+    const r = rng(n * 7919 + a * 104729 + 1);
+    const idx = [...TYPES.keys()];
+    for (let i = idx.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const queue = idx.slice(0, P.T), N = P.T * P.per, sc = Math.min(1, .45 + Math.sqrt(N) / 14);
+    const items = [];
+    queue.forEach((t, q) => { for (let k = 0; k < P.per; k++) {
+      const ang = r() * Math.PI * 2, d = Math.sqrt(r());
+      items.push({ t, key: q + r() * P.spread, x: 50 + Math.cos(ang) * d * 42 * sc, y: 60 + Math.sin(ang) * d * 52 * sc, rot: (r() - .5) * 50, s: .9 + r() * .25 });
+    } });
+    items.sort((p, q) => q.key - p.key); // 後で使う物ほど下（zが小さい）
+    items.forEach((it, i) => { it.z = i; it.id = i; });
+    L = { n, ...P, queue, items, attempts: a + 1 };
+    if (botSolve(L, botSlots)) return L;
+  }
+  L.unsolved = true; // shortcut: 80回で作れなければそのまま出す。?test で0件なのを確認ずみ
+  return L;
+}
+
+/* ===== セーブ（ブラウザの中だけ） ===== */
+const SAVE_KEY = 'okatazuke-poi-v1';
+let save = { level: 1, coins: 100, muted: false, seenHow: false };
+try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch {}
+const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} };
+
+/* ===== 広告（ゼリー脱出・トップランと同じしくみ）=====
+   iPhoneアプリ（WebViewの中）＝アプリのAdMobにお願いを送る。自分のパソコン＝テスト表示。ふつうのサイト＝まだなし。 */
+const IS_APP = !!window.ReactNativeWebView;
+const IS_LOCAL = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
+const AD_MODE = IS_APP ? 'app' : IS_LOCAL ? 'test' : 'none';
+const HAS_AD = AD_MODE !== 'none';
+if (IS_APP) document.documentElement.classList.add('app');
+const BANNER_H = AD_MODE === 'test' ? 60 : 0; // アプリ版の帯はWebViewの外にアプリが出す
+let adPlaying = false, lastInter = 0;
+const appWaits = {}; let appSeq = 0;
+const appAd = (msg, cb) => {
+  const id = ++appSeq; if (cb) appWaits[id] = cb;
+  try { window.ReactNativeWebView.postMessage(JSON.stringify({ ...msg, id })); } catch { delete appWaits[id]; cb?.(false); }
+};
+window.__adDone = (id, ok) => { const cb = appWaits[id]; delete appWaits[id]; cb?.(!!ok); };
+const adStart = () => { adPlaying = true; actx?.suspend(); };
+const adEnd = () => { adPlaying = false; if (!save.muted) actx?.resume(); };
+function testAd(done) {
+  adStart(); $('adsim').classList.remove('hidden'); let s = 3; $('adsimSec').textContent = s;
+  const iv = setInterval(() => { $('adsimSec').textContent = --s; if (s <= 0) { clearInterval(iv); $('adsim').classList.add('hidden'); adEnd(); done(true); } }, 1000);
+}
+function showRewarded(onReward) {
+  if (AD_MODE === 'app') { adStart(); return appAd({ type: 'rewarded' }, ok => { adEnd(); ok ? onReward() : toast('広告を読みこめなかった…'); }); }
+  if (AD_MODE === 'test') return testAd(onReward);
+  toast('いまは広告がないよ');
+}
+// 全画面広告：レベルの区切り（レベル3から）だけ。90秒に1回まで
+function interstitial(done) {
+  if (!HAS_AD || G?.L.n < 3 || Date.now() - lastInter < 90000) return done();
+  lastInter = Date.now();
+  if (AD_MODE === 'app') { adStart(); return appAd({ type: 'interstitial' }, () => { adEnd(); done(); }); }
+  testAd(done);
+}
+function fillAds(root) {
+  for (const el of root.querySelectorAll('.ad-slot')) {
+    if (AD_MODE === 'app') { setTimeout(() => { const r = el.getBoundingClientRect(); if (r.width) appAd({ type: 'box', x: r.left, y: r.top, w: r.width, h: r.height }); }, 400); continue; }
+    if (AD_MODE === 'test') { el.classList.add('test'); el.textContent = '広告スペース（テスト）'; continue; }
+    el.classList.add('hidden');
+  }
+}
+document.documentElement.style.setProperty('--banner', BANNER_H + 'px');
+if (BANNER_H) $('banner').classList.remove('hidden');
+if (!HAS_AD) for (const id of ['tripleBtn', 'contAdBtn']) $(id).classList.add('hidden');
+
+/* ===== 画面の切りかえ ===== */
+const OVERLAYS = ['menu', 'howto', 'clear', 'fail', 'pause'];
+function show(id) {
+  for (const o of OVERLAYS) $(o).classList.toggle('hidden', o !== id);
+  if (AD_MODE === 'app') appAd({ type: 'boxClear' });
+  if (id) fillAds($(id));
+}
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
+
+/* ===== 音（ファイルなし） ===== */
+let actx = null;
+function beep(f1, f2, dur, vol = .08, type = 'sine', delay = 0) {
+  if (save.muted || adPlaying) return;
+  try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+  if (actx.state === 'suspended') actx.resume();
+  const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + .02);
+}
+const sfx = {
+  pick: () => beep(520, 900, .09),
+  box: () => beep(700, 1250, .12, .09, 'triangle'),
+  done: () => [660, 880, 1100].forEach((f, i) => beep(f, f * 1.01, .18, .08, 'triangle', i * .07)),
+  blk: () => beep(180, 120, .1, .1, 'square'),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => beep(f, f, .22, .09, 'triangle', i * .11)),
+  fail: () => beep(400, 120, .5, .1, 'sawtooth'),
+};
+function setMute(m) { save.muted = m; store(); for (const id of ['muteBtn', 'muteBtn2']) $(id).textContent = m ? '🔇' : '🔊'; }
+setMute(save.muted);
+
+/* ===== ゲーム本体 ===== */
+let G = null;
+const room = $('room');
+const boxEl = i => $('boxes').children[i];
+
+function startLevel(n) {
+  const L = makeLevel(n);
+  G = { L, per: L.per, queue: L.queue, qi: 3, open: L.queue.slice(0, 3).map(t => ({ t, c: 0 })), tray: [], hist: [],
+        rem: L.items.map(o => ({ ...o })), slots: 7, undoFree: 3, over: false, tip: false };
+  room.innerHTML = '';
+  for (const it of G.rem) {
+    const el = document.createElement('div');
+    el.className = 'it'; el.textContent = TYPES[it.t][0];
+    el.style.cssText = `left:${it.x}%;top:${it.y / 1.2}%;font-size:${11 * it.s}em;z-index:${it.z + 1};--r:${it.rot}deg`;
+    el.onpointerdown = e => { e.preventDefault(); tap(it); };
+    it.el = el; room.appendChild(el);
+  }
+  $('lv').innerHTML = `レベル ${n}${L.hard ? '<span class="hard">HARD</span>' : ''}<span id="left"></span>`;
+  layoutRoom(); renderBoxes(); renderTray(); refreshBlocked(); updateHUD();
+  show(null);
+}
+
+function layoutRoom() {
+  // ふつうは横:縦=1:1.2。低い画面（iPhone SEなど）では縦を1:1までつめて、物が小さくなりすぎないようにする
+  const w = $('roomWrap'), W = Math.min(w.clientWidth, w.clientHeight), H = Math.min(w.clientHeight, W * 1.2);
+  room.style.width = W + 'px'; room.style.height = H + 'px'; room.style.fontSize = W / 100 + 'px';
+}
+addEventListener('resize', () => G && layoutRoom());
+
+function renderBoxes(popped = []) {
+  $('boxes').innerHTML = G.open.map((b, i) => !b ? '<div class="box empty"></div>' :
+    `<div class="box${popped.includes(i) ? ' pop' : ''}"><span class="cnt">${b.c}/${G.per}</span><span class="emo">${TYPES[b.t][0]}</span>` +
+    `<span class="lab">${TYPES[b.t][1]}</span><span class="bar"><i style="width:${b.c / G.per * 100}%"></i></span></div>`).join('');
+}
+function renderTray() {
+  const t = $('tray');
+  t.style.gridTemplateColumns = `repeat(${G.slots}, 1fr)`;
+  let h = '';
+  for (let i = 0; i < G.slots; i++) { const it = G.tray[i]; h += `<div class="slot">${it ? `<span data-id="${it.id}" class="${it.flying ? 'fly' : ''}">${TYPES[it.t][0]}</span>` : ''}</div>`; }
+  t.innerHTML = h;
+  t.classList.toggle('warn', G.tray.length >= G.slots - 2);
+}
+function refreshBlocked() { for (const it of G.rem) it.el.classList.toggle('blk', isBlocked(it, G.rem)); }
+function updateHUD() {
+  $('coinN').textContent = save.coins;
+  const left = $('left'); if (left) left.textContent = `のこり ${G.rem.length + G.tray.length} こ`;
+  const badge = (id, cost, label) => {
+    const b = $(id).querySelector('.badge'), canPay = save.coins >= cost;
+    b.className = 'badge' + (canPay ? '' : ' ad');
+    b.textContent = label ?? (canPay ? `🪙${cost}` : HAS_AD ? '▶動画' : `🪙${cost}`);
+  };
+  badge('undoBtn', COST.undo, G.undoFree > 0 ? `むりょう${G.undoFree}` : undefined);
+  badge('magBtn', COST.mag);
+  badge('slotBtn', COST.slot, G.slots >= 9 ? 'MAX' : undefined);
+}
+
+// 絵文字を、部屋や置き場から箱へ飛ばす（見た目だけ。中身はもう動いている）
+function fly(t, from, toEl, done) {
+  const f = document.createElement('div'), to = toEl.getBoundingClientRect();
+  f.className = 'flyer'; f.textContent = TYPES[t][0];
+  f.style.cssText = `left:${from.left + from.width / 2}px;top:${from.top + from.height / 2}px;font-size:${from.height * .9}px`;
+  document.body.appendChild(f); f.getBoundingClientRect();
+  f.style.left = to.left + to.width / 2 + 'px'; f.style.top = to.top + to.height / 2 + 'px'; f.style.fontSize = Math.min(to.height, 32) + 'px';
+  setTimeout(() => { f.remove(); done?.(); }, 330);
+}
+
+function tap(it) {
+  if (G.over || !G.rem.includes(it)) return;
+  if (isBlocked(it, G.rem)) {
+    it.el.classList.remove('shake'); void it.el.offsetWidth; it.el.classList.add('shake'); sfx.blk();
+    if (!G.tip) { G.tip = true; toast('上にのってる物を先にどかそう'); }
+    return;
+  }
+  const from = it.el.getBoundingClientRect();
+  G.rem.splice(G.rem.indexOf(it), 1); it.el.remove();
+  const bi = G.open.findIndex(b => b && b.t === it.t);
+  if (bi >= 0) { G.open[bi].c++; sfx.box(); toBoxes([{ it, from, bi }]); }
+  else {
+    let pos = G.tray.length;
+    for (let i = G.tray.length - 1; i >= 0; i--) if (G.tray[i].t === it.t) { pos = i + 1; break; }
+    G.tray.splice(pos, 0, it); G.hist.push(it); it.flying = true; sfx.pick();
+    renderTray();
+    fly(it.t, from, $('tray').children[pos], () => { it.flying = false; renderTray(); });
+    if (G.tray.length >= G.slots) { G.over = true; setTimeout(() => { sfx.fail(); show('fail'); }, 700); }
+  }
+  refreshBlocked(); updateHUD();
+}
+
+// 箱に入った物を飛ばし、いっぱいの箱を閉じて次の箱を出す
+function toBoxes(moves) {
+  for (const m of moves) { const el = boxEl(m.bi); fly(m.it.t, m.from, el.querySelector('.emo') || el); }
+  const ev = settle(G), popped = [], pulls = [];
+  for (const e of ev) {
+    if (e.done !== undefined) {
+      const old = boxEl(e.done), r = old.getBoundingClientRect(), g = old.cloneNode(true);
+      g.classList.add('ghost'); g.querySelector('.cnt').textContent = `${G.per}/${G.per}`; g.querySelector('.bar i').style.width = '100%';
+      Object.assign(g.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px' });
+      document.body.appendChild(g); setTimeout(() => g.remove(), 900);
+      setTimeout(sfx.done, 250);
+    } else {
+      popped.push(e.open);
+      for (const p of e.pulled) { const s = $('tray').querySelector(`[data-id="${p.id}"]`); if (s) pulls.push({ t: p.t, from: s.getBoundingClientRect(), bi: e.open }); }
+    }
+  }
+  renderBoxes(popped); renderTray();
+  if (!ev.length) { const b = boxEl(moves[0].bi); setTimeout(() => b.classList.add('bump'), 300); }
+  setTimeout(() => { for (const p of pulls) fly(p.t, p.from, boxEl(p.bi).querySelector('.emo')); }, 600);
+  if (G.open.every(b => !b)) win();
+}
+
+function win() {
+  G.over = true;
+  const n = G.L.n, reward = (10 + n) * (G.L.hard ? 2 : 1);
+  save.coins += reward; save.level = Math.max(save.level, n + 1); store();
+  $('rewardN').textContent = reward; $('tripleBtn').classList.toggle('hidden', !HAS_AD); $('tripleBtn').dataset.r = reward;
+  setTimeout(() => { sfx.win(); show('clear'); updateHUD(); }, 900);
+}
+
+/* ===== 道具 ===== */
+const COST = { undo: 30, mag: 80, slot: 100 };
+function pay(cost, fn) {
+  if (save.coins >= cost) { save.coins -= cost; store(); fn(); updateHUD(); }
+  else if (HAS_AD) showRewarded(() => { fn(); updateHUD(); });
+  else toast('コインが足りないよ');
+}
+function backToRoom(it) {
+  G.tray.splice(G.tray.indexOf(it), 1); G.hist = G.hist.filter(h => h !== it);
+  G.rem.push(it); it.el.classList.remove('shake', 'blk'); it.el.classList.add('back'); room.appendChild(it.el);
+}
+$('undoBtn').onclick = () => {
+  if (G.over) return;
+  const it = [...G.hist].reverse().find(h => G.tray.includes(h));
+  if (!it) return toast('もどせる物がないよ');
+  const go = () => { backToRoom(it); renderTray(); refreshBlocked(); };
+  if (G.undoFree > 0) { G.undoFree--; go(); updateHUD(); } else pay(COST.undo, go);
+};
+$('magBtn').onclick = () => {
+  if (G.over) return;
+  let bi = -1; G.open.forEach((b, i) => { if (b && (bi < 0 || b.c > G.open[bi].c)) bi = i; });
+  if (bi < 0) return;
+  pay(COST.mag, () => {
+    const t = G.open[bi].t, moves = [];
+    for (const it of G.tray.filter(x => x.t === t)) { const s = $('tray').querySelector(`[data-id="${it.id}"]`); moves.push({ it, from: s.getBoundingClientRect(), bi }); }
+    G.tray = G.tray.filter(x => x.t !== t);
+    for (const it of G.rem.filter(x => x.t === t)) { moves.push({ it, from: it.el.getBoundingClientRect(), bi }); it.el.remove(); G.rem.splice(G.rem.indexOf(it), 1); }
+    G.open[bi].c += moves.length; sfx.box();
+    toBoxes(moves); refreshBlocked();
+  });
+};
+$('slotBtn').onclick = () => {
+  if (G.over) return;
+  if (G.slots >= 9) return toast('これ以上ふやせないよ');
+  pay(COST.slot, () => { G.slots++; renderTray(); });
+};
+
+/* ===== ボタン ===== */
+function play() { save.seenHow ? startLevel(save.level) : (howNext = () => startLevel(save.level), show('howto')); }
+let howNext = null;
+$('playBtn').onclick = play;
+$('howBtn').onclick = () => { howNext = () => show('menu'); show('howto'); };
+$('helpBtn').onclick = () => { howNext = () => show(null); show('howto'); };
+$('howOk').onclick = () => { save.seenHow = true; store(); (howNext || (() => show(null)))(); };
+$('muteBtn').onclick = $('muteBtn2').onclick = () => setMute(!save.muted);
+$('pauseBtn').onclick = () => show('pause');
+$('resumeBtn').onclick = () => show(null);
+$('restartBtn').onclick = () => startLevel(G.L.n);
+$('homeBtn').onclick = $('failHome').onclick = () => show('menu');
+$('nextBtn').onclick = () => interstitial(() => startLevel(save.level));
+$('retryBtn').onclick = () => interstitial(() => startLevel(G.L.n));
+$('tripleBtn').onclick = () => showRewarded(() => {
+  const extra = +$('tripleBtn').dataset.r * 2; save.coins += extra; store(); updateHUD();
+  $('rewardN').textContent = extra * 1.5; $('tripleBtn').classList.add('hidden'); sfx.win();
+});
+$('contAdBtn').onclick = () => showRewarded(() => {
+  for (let k = 0; k < 3; k++) { const it = [...G.hist].reverse().find(h => G.tray.includes(h)) || G.tray[G.tray.length - 1]; if (it) backToRoom(it); }
+  G.over = false; renderTray(); refreshBlocked(); updateHUD(); show(null);
+});
+
+/* ===== 自己チェック（?test） ===== */
+if (new URLSearchParams(location.search).has('test')) {
+  const out = []; let bad = 0, total = 0;
+  for (let n = 1; n <= 150; n++) {
+    const L = makeLevel(n), cnt = {};
+    for (const it of L.items) cnt[it.t] = (cnt[it.t] || 0) + 1;
+    const ok = !L.unsolved && L.items.length === L.T * L.per && Object.values(cnt).every(c => c === L.per) && L.items.every(it => it.x > 5 && it.x < 95 && it.y > 5 && it.y < 115);
+    if (!ok) bad++; total += L.attempts;
+    if (n <= 12 || n % 10 === 0 || !ok) out.push(`Lv${n}: 物${L.items.length} 箱${L.T}×${L.per} 試行${L.attempts} ${ok ? 'OK' : '★NG'}`);
+  }
+  // 本物のゲームの処理で、ロボットの手順どおりにタップしてクリアできるか
+  let realBad = 0;
+  for (const n of [1, 5, 10, 20, 35]) {
+    startLevel(n); G.slots = 9;
+    let guard = 0;
+    while (!G.over && guard++ < 500) {
+      const free = G.rem.filter(it => !isBlocked(it, G.rem));
+      const pick = free.find(it => G.open.some(b => b && b.t === it.t)) || free.reduce((a, b) => G.queue.indexOf(b.t) < G.queue.indexOf(a.t) ? b : a);
+      tap(pick);
+    }
+    if (!(G.open.every(b => !b) && !G.rem.length && !G.tray.length)) { realBad++; out.push(`本物でLv${n}がクリアできない ★NG`); }
+  }
+  save = { level: 1, coins: 100, muted: save.muted, seenHow: save.seenHow }; store();
+  const d = document.createElement('div'); d.id = 'testOut';
+  d.textContent = `自己チェック：レベル1〜150 → NG ${bad}件 / 本物のタップ → NG ${realBad}件（平均試行 ${(total / 150).toFixed(1)}回）\n\n` + out.join('\n');
+  document.body.appendChild(d);
+}
+</script>
+</body>
+</html>
