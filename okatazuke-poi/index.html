@@ -353,6 +353,7 @@ const sfx = {
 };
 function setMute(m) { save.muted = m; store(); for (const id of ['muteBtn', 'muteBtn2']) $(id).textContent = m ? '🔇' : '🔊'; }
 setMute(save.muted);
+$("coinN").textContent = save.coins; // レベルを始める前（遊び方の画面のうしろ）も本当のコイン数を出す
 
 /* ===== ゲーム本体 ===== */
 let G = null;
